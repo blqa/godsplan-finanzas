@@ -151,13 +151,17 @@ function confirmar(ops) {
 }
 
 /** Una sola vez, después de 3 movimientos: recordar guardar el código de recuperación. */
+let avisoPendiente = false;
 function revisarAvisoCodigo() {
   try {
-    if (localStorage.getItem("gpf.avisoCodigo") || movimientos.length < 3) return;
-    localStorage.setItem("gpf.avisoCodigo", "1");
+    if (avisoPendiente || localStorage.getItem("gpf.avisoCodigo") || movimientos.length < 3) return;
   } catch { return; }
-  setTimeout(() => {
-    if (!$("#modal").hidden) return;
+  avisoPendiente = true;
+  const intentar = () => {
+    // Si hay otro modal abierto, lo intentamos de nuevo en un rato (no se pierde)
+    if (!$("#modal").hidden) return setTimeout(intentar, 4000);
+    avisoPendiente = false;
+    try { localStorage.setItem("gpf.avisoCodigo", "1"); } catch {}
     abrirModal(
       "Guarda tu código",
       `<p class="ayuda">Tus datos viven en la nube con este código. Si Safari borra los datos de la página o cambias de iPhone, lo vas a necesitar para recuperarlos. Guárdalo en tus notas o en un lugar seguro (no lo compartas).</p>
@@ -165,7 +169,8 @@ function revisarAvisoCodigo() {
        <div class="botones-modal"><button type="submit" class="btn btn--rojo"><i class="ph-bold ph-copy"></i> Copiar código</button></div>`,
       () => { navigator.clipboard?.writeText(codigo).then(() => toast("Código copiado"), () => toast("Cópialo a mano", { error: true })); return true; }
     );
-  }, 3500);
+  };
+  setTimeout(intentar, 3500);
 }
 function enviar(ops) {
   if (!fb) return;
@@ -185,6 +190,8 @@ function aplicarLocal({ estado: cambios, agregar = [], borrar = [] }) {
   if (fuera.size) movimientos = movimientos.filter((m) => !fuera.has(m.id));
   if (agregar.length) movimientos = [...agregar, ...movimientos].sort((a, b) => b.ts - a.ts);
 }
+/** Cambio a la bóveda que nunca la deja en negativo. */
+const incBoveda = (delta) => ({ inc: round2(Math.max(Number(delta) || 0, -Math.max(0, Number(estado.ahorroBoveda) || 0))) });
 const nuevoMov = (d) => ({ id: genId(), ts: Date.now(), dia: hoyISO(), nota: "", categoria: "", ...d });
 
 // ---------- Firebase ----------
@@ -394,7 +401,8 @@ function renderHistorial() {
   const meses = [...new Set(movimientos.map((m) => mesDe(m.dia)))].sort().reverse();
   const opciones = `<option value="">Todos los meses</option>` + meses.map((ms) => `<option value="${ms}">${mayus(new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(fechaLocal(ms + "-01")))}</option>`).join("");
   if (sel.dataset.opts !== opciones) { sel.innerHTML = opciones; sel.dataset.opts = opciones; }
-  sel.value = meses.includes(mesFiltro) ? mesFiltro : "";
+  if (mesFiltro && !meses.includes(mesFiltro)) mesFiltro = "";
+  sel.value = mesFiltro;
   const q = sinAcentos(busqueda.trim());
   const lista = movimientos.filter((m) =>
     (filtro === "todo" ? true : filtro === "ingreso" ? m.tipo === "ingreso" : filtro === "gasto" ? m.tipo === "gasto" || m.tipo === "fijo" : m.tipo === "boveda" || m.tipo === "retiro") &&
@@ -538,11 +546,9 @@ function irA(v) {
   vista = v;
   document.body.dataset.vista = v;
   $$(".nav__btn").forEach((b) => b.classList.toggle("activo", b.dataset.ir === v));
-  cerrarMenuMas();
   window.scrollTo({ top: 0 });
   render();
 }
-function cerrarMenuMas() {}
 
 // ---------- Modal genérico ----------
 let alEnviar = null;
@@ -552,7 +558,6 @@ function abrirModal(titulo, html, onSubmit) {
   alEnviar = onSubmit;
   alBorrar = null;
   $("#modal").hidden = false;
-  cerrarMenuMas();
   const p = $("#modalForm input[type=text]");
   if (p && !matchMedia("(pointer: coarse)").matches) p.focus();
 }
@@ -571,7 +576,7 @@ function modalTx(tipo, mov = null, extra = {}) {
   const cats = tipo === "ingreso" ? CAT_INGRESO : CAT_GASTO;
   let cat = mov?.categoria || extra.categoria || cats[0].id;
   const pct = Number(estado.porcentajeAhorro) || 0;
-  const fecha = mov ? localDateTime(new Date(mov.ts)) : localDateTime();
+  const fecha = mov ? localDateTime(new Date(mov.ts)) : extra.fecha || localDateTime();
   const switchTipo = !mov && !extra.fijoId && !extra.deudaId
     ? `<div class="segmento segmento--tipo" id="mTipo"><button type="button" data-t="gasto" class="${tipo === "gasto" ? "activo" : ""}"><i class="ph-bold ph-minus"></i> Gasto</button><button type="button" data-t="ingreso" class="${tipo === "ingreso" ? "activo" : ""}"><i class="ph-bold ph-plus"></i> Ingreso</button></div>`
     : "";
@@ -603,7 +608,7 @@ function modalTx(tipo, mov = null, extra = {}) {
         // Si cambias el monto del ingreso, lo apartado a la bóveda se ajusta en la misma proporción
         nuevo.aBoveda = round2((mov.aBoveda * monto) / mov.monto);
         const dB = round2(nuevo.aBoveda - mov.aBoveda);
-        if (dB) cambios.ahorroBoveda = { inc: dB };
+        if (dB) cambios.ahorroBoveda = incBoveda(dB);
       }
       confirmar({ estado: Object.keys(cambios).length ? cambios : undefined, agregar: [nuevo] });
       toast("Movimiento actualizado");
@@ -631,8 +636,8 @@ function modalTx(tipo, mov = null, extra = {}) {
     if (!b || b.dataset.t === tipo) return;
     const montoActual = $("#mMonto").value;
     const nota = $("#mNota").value;
-    modalTx(b.dataset.t, null, { ...extra, monto: montoActual, nota });
-    $("#mMonto").focus();
+    modalTx(b.dataset.t, null, { ...extra, monto: montoActual, nota, fecha: $("#mFecha").value });
+    if (!matchMedia("(pointer: coarse)").matches) $("#mMonto").focus();
   });
   $("#mChips").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]");
@@ -664,8 +669,8 @@ function borrarMov(id, silencioso = false) {
   if (m.tipo === "gasto" || m.tipo === "fijo") {
     ops.estado = { saldoTotal: { inc: monto } };
     if (m.fijoId || m.tipo === "fijo") ops.estado.gastosFijos = estado.gastosFijos.map((f) => (f.movId === id ? { ...f, pagadoMes: null, movId: null } : f));
-  } else if (m.tipo === "ingreso") ops.estado = { saldoTotal: { inc: -monto }, ahorroBoveda: { inc: -(Number(m.aBoveda) || 0) } };
-  else if (m.tipo === "boveda") ops.estado = { ahorroBoveda: { inc: -monto } };
+  } else if (m.tipo === "ingreso") ops.estado = { saldoTotal: { inc: -monto }, ahorroBoveda: incBoveda(-(Number(m.aBoveda) || 0)) };
+  else if (m.tipo === "boveda") ops.estado = { ahorroBoveda: incBoveda(-monto) };
   else if (m.tipo === "retiro") ops.estado = { ahorroBoveda: { inc: monto } };
   else return;
   confirmar(ops);
@@ -723,7 +728,7 @@ function modalRetiro() {
       const monto = parseMonto($("#mMonto").value);
       if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
       if (monto > b + 0.001) return toast("No tienes tanto en la bóveda", { error: true });
-      confirmar({ estado: { ahorroBoveda: { inc: -monto } }, agregar: [nuevoMov({ tipo: "retiro", monto, nota: $("#mNota").value.trim() })] });
+      confirmar({ estado: { ahorroBoveda: incBoveda(-monto) }, agregar: [nuevoMov({ tipo: "retiro", monto, nota: $("#mNota").value.trim() })] });
       toast("Retiro registrado");
       return true;
     }
@@ -925,8 +930,6 @@ function montar() {
       if (m.tipo === "ingreso" || m.tipo === "gasto") return modalTx(m.tipo, m);
       return modalMovSimple(m);
     }
-    const nuevo = t.closest("[data-nuevo]");
-    if (nuevo) return modalTx(nuevo.dataset.nuevo);
     const ef = t.closest("[data-editar-fijo]");
     if (ef) return modalFijo(estado.gastosFijos.find((x) => x.id === ef.dataset.editarFijo));
     const pf = t.closest("[data-pagar-fijo]");

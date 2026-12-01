@@ -261,17 +261,6 @@ button.tx:hover { background: var(--bg); }
 .nav__mas { position: relative; top: -22px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-size: 24px; border: 4px solid var(--bg); box-shadow: var(--glow); transition: transform 0.2s; }
 .nav__mas:hover { transform: scale(1.05); }
 .nav__mas:active { transform: scale(0.95); }
-.nav__mas.abierto i { transform: rotate(45deg); }
-.nav__mas i { transition: transform 0.2s; }
-
-.menu-mas { position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: flex-end; padding: 0 24px calc(var(--safe-b) + 110px); animation: fade 0.2s; }
-.menu-mas__in { width: min(100%, 380px); display: grid; gap: 12px; animation: subir 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.opcion { display: flex; justify-content: space-between; align-items: center; padding: 18px; border-radius: 18px; background: var(--card); border: 1px solid; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; box-shadow: var(--sombra); transition: all 0.2s; }
-.opcion i { font-size: 20px; }
-.opcion--verde { border-color: var(--money); color: var(--money); }
-.opcion--verde:hover { background: var(--money); color: #fff; }
-.opcion--rojo { border-color: var(--brand); color: var(--brand); }
-.opcion--rojo:hover { background: var(--brand); color: #fff; }
 
 /* ---------- Modal ---------- */
 .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px); }
