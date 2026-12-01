@@ -1,6 +1,6 @@
 // Service worker: la app abre aunque no haya internet.
 // Firestore NO pasa por aquí (tiene su propia caché en IndexedDB).
-const CACHE = "gpf-v1";
+const CACHE = "gpf-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const SHELL = [
   "./icons/icon.svg",
   "./manifest.webmanifest",
 ];
-const CDN = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
+const CDN = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "unpkg.com"];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

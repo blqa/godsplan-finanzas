@@ -34,11 +34,12 @@ const app = initializeApp(firebaseConfig);
 let db;
 try {
   db = initializeFirestore(app, {
+    ignoreUndefinedProperties: true,
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
 } catch (e) {
   console.warn("Caché persistente no disponible, uso caché en memoria", e);
-  db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  db = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: memoryLocalCache() });
 }
 
 export { db };

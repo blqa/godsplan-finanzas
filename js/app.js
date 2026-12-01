@@ -1,88 +1,86 @@
 // =============================================================
-//  Finanzas · God's Plan — interfaz y estado
+//  God's Plan · Finanzas — interfaz y estado
 // =============================================================
-import { calcular, hoyISO, round2 } from "./calc.js";
+import { calcular, hoyISO, round2, mesDe, proximoPago } from "./calc.js";
 
 // ---------- Constantes ----------
-const CATEGORIAS = [
-  { id: "comida", nombre: "Comida", ico: "🍽️" },
-  { id: "transporte", nombre: "Transporte", ico: "🚇" },
-  { id: "antojos", nombre: "Antojos", ico: "🍫" },
-  { id: "casa", nombre: "Casa", ico: "🏠" },
-  { id: "salud", nombre: "Salud", ico: "💊" },
-  { id: "diversion", nombre: "Diversión", ico: "🎮" },
-  { id: "compras", nombre: "Compras", ico: "🛍️" },
-  { id: "otros", nombre: "Otros", ico: "✦" },
+const CAT_GASTO = [
+  { id: "Comida", i: "ph-hamburger" },
+  { id: "Transporte", i: "ph-train" },
+  { id: "Antojos", i: "ph-cookie" },
+  { id: "Hogar", i: "ph-house" },
+  { id: "Servicios", i: "ph-lightning" },
+  { id: "Ocio", i: "ph-film-strip" },
+  { id: "Salud", i: "ph-heartbeat" },
+  { id: "Ropa", i: "ph-t-shirt" },
+  { id: "Otro", i: "ph-dots-three-circle" },
 ];
-const CAT = Object.fromEntries(CATEGORIAS.map((c) => [c.id, c]));
+const CAT_INGRESO = [
+  { id: "Nómina", i: "ph-money" },
+  { id: "Bono", i: "ph-star" },
+  { id: "Negocio", i: "ph-storefront" },
+  { id: "Regalo", i: "ph-gift" },
+  { id: "Otro", i: "ph-dots-three-circle" },
+];
 
 const ESTADO_INICIAL = {
-  saldoTotal: 0,
-  saldoBase: 0,
-  fechaProximoPago: "",
-  incluirHoy: true,
-  porcentajeAhorro: 10,
-  ahorroExtraAcumulado: 0,
-  gastosFijos: [],
-  moneda: "MXN",
+  version: 2,
   configurado: false,
+  saldoTotal: 0,
+  ahorroBoveda: 0,
+  porcentajeAhorro: 10,
+  ciclo: { frecuencia: "quincenal", dia1: 15, dia2: 30, diaMensual: 1, fechaManual: "", ajustarHabil: true, incluirHoy: true },
+  limiteManual: { activo: false, monto: 0 },
+  horizonte: { activo: false, ingresoBase: 0 },
+  gastosFijos: [],
+  deudas: [],
+  prestamos: [],
+  moneda: "MXN",
 };
 
 const LS_CODIGO = "gpf.codigo";
 const lsCache = (c) => `gpf.cache.${c}`;
 
 // ---------- Utilidades ----------
-const $ = (sel, el = document) => el.querySelector(sel);
-const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-const dinero = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmt = (n) => dinero.format(round2(n) || 0).replace("-", "−");
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const dinero = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+const fmt = (n) => dinero.format(round2(n) || 0);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const clonar = (o) => JSON.parse(JSON.stringify(o));
 
-function parseMonto(txt) {
-  const limpio = String(txt ?? "").replace(/[$\s,]/g, "");
-  if (!limpio) return NaN;
-  const n = Number(limpio);
+function parseMonto(t) {
+  const s = String(t ?? "").replace(/[$\s,]/g, "");
+  if (!s) return NaN;
+  const n = Number(s);
   return Number.isFinite(n) ? round2(n) : NaN;
 }
-
-function fechaLocal(iso) {
+const fechaLocal = (iso) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
-}
-const fFechaLarga = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
-const fFechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
+};
+const fLarga = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
+const fCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
+const fMesAnio = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const fHora = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit" });
+const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function etiquetaDia(iso) {
-  const hoy = hoyISO();
-  const ayer = hoyISO(new Date(Date.now() - 86_400_000));
-  if (iso === hoy) return "Hoy";
-  if (iso === ayer) return "Ayer";
-  return fFechaLarga.format(fechaLocal(iso));
+  if (iso === hoyISO()) return "Hoy";
+  if (iso === hoyISO(new Date(Date.now() - 86_400_000))) return "Ayer";
+  return mayus(fLarga.format(fechaLocal(iso)));
 }
-
 function genId(n = 20) {
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(n));
-  return [...bytes].map((b) => abc[b % abc.length]).join("");
+  return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => abc[b % abc.length]).join("");
 }
-
 function generarCodigo() {
   const abc = "abcdefghjkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  const s = [...bytes].map((b) => abc[b % abc.length]).join("");
+  const s = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => abc[b % abc.length]).join("");
   return `gp-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
 }
-
-function leerJSON(clave, defecto) {
-  try {
-    const v = localStorage.getItem(clave);
-    return v ? JSON.parse(v) : defecto;
-  } catch {
-    return defecto;
-  }
-}
+const localDateTime = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 // ---------- Estado ----------
 let codigo = localStorage.getItem(LS_CODIGO);
@@ -90,64 +88,83 @@ if (!codigo) {
   codigo = generarCodigo();
   localStorage.setItem(LS_CODIGO, codigo);
 }
-
-let estado = { ...ESTADO_INICIAL };
+let estado = clonar(ESTADO_INICIAL);
 let movimientos = [];
-cargarCache();
-
-let fb = null; // módulo de Firebase (se carga aparte para que la UI aparezca al instante)
+let fb = null;
 let dejarDeEscuchar = null;
-let sync = { estado: "cargando", texto: "Cargando…" };
+let vista = "inicio";
 let filtro = "todo";
-let categoria = "comida";
 let ojoAbierto = false;
 let ultimoDia = hoyISO();
+let migrado = false;
+cargarCache();
 
-function cargarCache() {
-  const cache = leerJSON(lsCache(codigo), null);
-  estado = { ...ESTADO_INICIAL, ...(cache?.estado || {}) };
-  movimientos = Array.isArray(cache?.movimientos) ? cache.movimientos : [];
+/** Completa campos que falten y convierte datos de la versión 1. */
+function normalizar(data) {
+  const e = { ...clonar(ESTADO_INICIAL), ...data };
+  e.ciclo = { ...ESTADO_INICIAL.ciclo, ...(data.ciclo || {}) };
+  e.limiteManual = { ...ESTADO_INICIAL.limiteManual, ...(data.limiteManual || {}) };
+  e.horizonte = { ...ESTADO_INICIAL.horizonte, ...(data.horizonte || {}) };
+  if (!data.version || data.version < 2) {
+    if (data.fechaProximoPago && !data.ciclo) e.ciclo = { ...e.ciclo, frecuencia: "manual", fechaManual: data.fechaProximoPago, incluirHoy: data.incluirHoy !== false };
+    if (data.ahorroBoveda === undefined) {
+      const pct = Number(data.porcentajeAhorro) || 0;
+      e.ahorroBoveda = round2((Number(data.ahorroExtraAcumulado) || 0) + (Number(data.saldoBase) || 0) * (pct / 100));
+    }
+    e.gastosFijos = (data.gastosFijos || []).map((f) => ({
+      id: f.id, nombre: f.nombre, monto: Number(f.monto) || 0, dia: Number(f.dia) || new Date().getDate(),
+      ignorar: !!f.ignorar, pagadoMes: f.pagadoMes || (f.pagado ? mesDe(hoyISO()) : null), movId: f.movId || null,
+    }));
+    e.version = 2;
+    if (data.configurado || data.saldoTotal) e.configurado = true;
+  }
+  return e;
 }
 
-let guardarTimer = null;
+function cargarCache() {
+  try {
+    const c = JSON.parse(localStorage.getItem(lsCache(codigo)) || "null");
+    estado = normalizar(c?.estado || {});
+    movimientos = Array.isArray(c?.movimientos) ? c.movimientos : [];
+  } catch {
+    estado = clonar(ESTADO_INICIAL);
+    movimientos = [];
+  }
+}
+let tGuardar;
 function guardarCache() {
-  clearTimeout(guardarTimer);
-  guardarTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(lsCache(codigo), JSON.stringify({ estado, movimientos: movimientos.slice(0, 400) }));
-    } catch {}
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(() => {
+    try { localStorage.setItem(lsCache(codigo), JSON.stringify({ estado, movimientos: movimientos.slice(0, 500) })); } catch {}
   }, 120);
 }
 
 // ---------- Escrituras ----------
-/** Aplica el cambio en pantalla al instante y lo manda a Firestore. */
 function confirmar(ops) {
   aplicarLocal(ops);
   guardarCache();
   render();
-  if (fb) {
-    try {
-      const { promesa } = fb.aplicar(codigo, ops);
-      promesa.catch(manejarErrorFirestore);
-    } catch (e) {
-      manejarErrorFirestore(e);
-    }
+  enviar(ops);
+}
+function enviar(ops) {
+  if (!fb) return;
+  try {
+    fb.aplicar(codigo, ops).promesa.catch(manejarError);
+  } catch (e) {
+    manejarError(e);
   }
 }
-
 function aplicarLocal({ estado: cambios, agregar = [], borrar = [] }) {
   if (cambios) {
     for (const [k, v] of Object.entries(cambios)) {
-      estado[k] = v && typeof v === "object" && "inc" in v ? round2((Number(estado[k]) || 0) + v.inc) : v;
+      estado[k] = v && typeof v === "object" && !Array.isArray(v) && "inc" in v ? round2((Number(estado[k]) || 0) + v.inc) : v;
     }
   }
-  if (borrar.length) movimientos = movimientos.filter((m) => !borrar.includes(m.id));
+  const fuera = new Set([...borrar, ...agregar.map((m) => m.id)]);
+  if (fuera.size) movimientos = movimientos.filter((m) => !fuera.has(m.id));
   if (agregar.length) movimientos = [...agregar, ...movimientos].sort((a, b) => b.ts - a.ts);
 }
-
-function nuevoMov(datos) {
-  return { id: genId(), ts: Date.now(), dia: hoyISO(), nota: "", categoria: "", ...datos };
-}
+const nuevoMov = (d) => ({ id: genId(), ts: Date.now(), dia: hoyISO(), nota: "", categoria: "", ...d });
 
 // ---------- Firebase ----------
 async function iniciarFirebase() {
@@ -156,252 +173,206 @@ async function iniciarFirebase() {
   } catch (e) {
     console.error(e);
     setSync("error", "Sin Firebase");
-    toast("No se pudo cargar Firebase. Tus cambios se guardan solo en este dispositivo.", { error: true });
+    toast("No se pudo conectar con Firebase: se guarda solo en este dispositivo", { error: true });
     return;
   }
-  escucharCodigo();
+  escuchar();
 }
-
-function escucharCodigo() {
+function escuchar() {
   if (!fb) return;
   dejarDeEscuchar?.();
-  const miCodigo = codigo;
+  const mio = codigo;
+  migrado = false;
   dejarDeEscuchar = fb.escuchar(codigo, {
     onEstado(data, meta) {
-      if (miCodigo !== codigo) return;
+      if (mio !== codigo) return;
       if (!data) {
-        // Solo creamos el espacio si el servidor confirma que no existe.
-        if (!meta.fromCache) {
-          fb.crearEspacio(codigo, { ...ESTADO_INICIAL, ...estado, creado: Date.now() }).catch(manejarErrorFirestore);
-        }
+        if (!meta.fromCache) fb.crearEspacio(codigo, { ...estado, creado: Date.now() }).catch(manejarError);
       } else {
-        estado = { ...ESTADO_INICIAL, ...data };
+        estado = normalizar(data);
+        if ((!data.version || data.version < 2) && !migrado && !meta.fromCache) {
+          migrado = true;
+          fb.crearEspacio(codigo, estado).catch(manejarError);
+        }
       }
       actualizarSync(meta);
       guardarCache();
       render();
     },
     onMovimientos(lista, meta) {
-      if (miCodigo !== codigo) return;
-      if (lista.length === 0 && meta.fromCache && movimientos.length > 0) return; // caché aún vacía
+      if (mio !== codigo) return;
+      if (!lista.length && meta.fromCache && movimientos.length) return;
       movimientos = lista;
       actualizarSync(meta);
       guardarCache();
       render();
     },
-    onError: manejarErrorFirestore,
+    onError: manejarError,
   });
 }
-
 function actualizarSync(meta) {
-  if (!navigator.onLine) return setSync("offline", "Sin internet · guardado local");
-  if (meta.hasPendingWrites) return setSync("pendiente", "Sincronizando…");
+  if (!navigator.onLine) return setSync("offline", "Sin internet");
+  if (meta.hasPendingWrites) return setSync("pendiente", "Guardando…");
   if (meta.fromCache) return setSync("pendiente", "Conectando…");
-  setSync("ok", "Sincronizado");
+  setSync("ok", "En la nube");
 }
-
-function setSync(est, texto) {
-  sync = { estado: est, texto };
+function setSync(est, txt) {
   const el = $("#syncEstado");
   el.dataset.estado = est;
-  $(".sync__txt", el).textContent = texto;
+  $(".sync__txt", el).textContent = txt;
 }
-
-let ultimoErrorToast = 0;
-function manejarErrorFirestore(err) {
+let ultimoError = 0;
+function manejarError(err) {
   console.error("Firestore:", err);
-  const code = err?.code || "";
-  let msg = "Error al sincronizar con Firestore.";
-  if (code.includes("permission-denied")) msg = "Firestore rechazó el acceso: publica las reglas de firestore.rules (ver README).";
-  else if (code.includes("not-found") || code.includes("failed-precondition")) msg = "Activa Firestore en tu proyecto de Firebase (ver README).";
-  else if (code.includes("unavailable")) msg = "Sin conexión: se guardará en cuanto vuelva el internet.";
-  setSync("error", code.includes("unavailable") ? "Sin conexión" : "Error de sync");
-  if (Date.now() - ultimoErrorToast > 8000) {
-    ultimoErrorToast = Date.now();
+  const c = err?.code || "";
+  let msg = "Error al sincronizar";
+  if (c.includes("permission-denied")) msg = "Firestore rechazó el acceso: publica las reglas (ver README)";
+  else if (c.includes("not-found") || c.includes("failed-precondition")) msg = "Activa Firestore en tu proyecto de Firebase (ver README)";
+  else if (c.includes("unavailable")) msg = "Sin conexión: se guardará al volver el internet";
+  setSync("error", c.includes("unavailable") ? "Sin conexión" : "Error de sync");
+  if (Date.now() - ultimoError > 8000) {
+    ultimoError = Date.now();
     toast(msg, { error: true });
   }
 }
 
 // ---------- Render ----------
+let calc = null;
 function render() {
-  const hoy = hoyISO();
-  const c = calcular(estado, movimientos, hoy);
-  renderHeader();
-  renderHero(c);
-  renderBoveda(c);
-  renderRecientes();
-  renderHistorial();
-  renderCiclo(c);
-  renderFijos(c);
+  calc = calcular(estado, movimientos, hoyISO());
+  $("#fechaHoy").textContent = mayus(fMesAnio.format(new Date()));
   $("#codigoActual").textContent = codigo;
+  renderInicio(calc);
+  if (vista === "historial") renderHistorial();
+  if (vista === "pagos") renderPagos(calc);
+  if (vista === "ajustes") renderAjustes();
 }
 
-function renderHeader() {
-  const f = fFechaLarga.format(new Date());
-  $("#fechaHoy").textContent = f.charAt(0).toUpperCase() + f.slice(1);
-}
-
-function renderHero(c) {
+function renderInicio(c) {
   const conf = !!estado.configurado;
+  $("#formSetup").hidden = conf;
   const monto = $("#restanteHoy");
-  $("#btnConfigurar").hidden = conf;
+  monto.textContent = fmt(c.excedidoHoy ? Math.abs(c.restanteHoy) : conf ? c.restanteHoy : 0);
+  monto.classList.toggle("negativo", conf && c.excedidoHoy);
+  $("#heroTitulo").textContent = conf && c.excedidoHoy ? "Te pasaste hoy por" : "Puedes gastar hoy";
 
-  if (!conf) {
-    $("#heroTitulo").textContent = "Puedes gastar hoy";
-    monto.textContent = fmt(0);
-    monto.classList.remove("negativo");
-    $("#heroSub").textContent = "Pon tu saldo y la fecha de tu próximo pago para calcular cuánto puedes gastar al día.";
-    $("#pillDias").textContent = "Sin ciclo";
-  } else {
-    $("#heroTitulo").textContent = c.excedidoHoy ? "Te pasaste hoy por" : "Puedes gastar hoy";
-    monto.textContent = fmt(c.excedidoHoy ? Math.abs(c.restanteHoy) : c.restanteHoy);
-    monto.classList.toggle("negativo", c.excedidoHoy);
-    $("#heroSub").textContent = `Límite de hoy ${fmt(c.limiteHoy)} · ${plural(c.diasRestantes, "día", "días")} por cubrir`;
-    $("#pillDias").textContent =
-      c.diasParaPago === null ? "Sin fecha" : c.diasParaPago <= 0 ? "¡Día de pago!" : `${plural(c.diasParaPago, "día", "días")} para tu pago`;
-  }
+  const badge = $("#badgeDias");
+  badge.className = "badge";
+  if (c.modo === "manual") { badge.textContent = "Manual"; badge.classList.add("badge--rojo"); }
+  else if (c.modo === "horizonte") { badge.textContent = "Horizonte"; badge.classList.add("badge--azul"); }
+  else badge.textContent = c.diasParaPago === null ? "Sin fecha" : plural(c.diasParaPago, "día", "días");
 
-  const barra = $("#barra");
+  const expl = $("#heroExpl");
+  if (!conf) expl.textContent = "Escribe tu saldo para calcular cuánto puedes gastar al día.";
+  else if (c.modo === "manual") expl.innerHTML = `<i class="ph-fill ph-push-pin rojo"></i> Límite manual: <strong>${fmt(c.limiteHoy)}</strong> diarios`;
+  else if (c.modo === "horizonte") expl.innerHTML = `<span class="azul">Modo horizonte</span> · fondo proyectado <strong>${fmt(c.fondoHorizonte)}</strong>`;
+  else expl.innerHTML = `Base segura: <strong>${fmt(c.limiteHoy)}/día</strong> · ${plural(c.diasRestantes, "día", "días")} por cubrir`;
+
   $("#barraGasto").style.width = `${(c.progresoGastado * 100).toFixed(1)}%`;
   $("#barraBoveda").style.width = `${(c.progresoBoveda * 100).toFixed(1)}%`;
-  barra.classList.toggle("excedida", c.excedidoHoy);
-  barra.setAttribute("aria-valuenow", Math.round((c.progresoGastado + c.progresoBoveda) * 100));
+  $("#barra").classList.toggle("excedida", c.excedidoHoy);
+  $("#barra").setAttribute("aria-valuenow", Math.round((c.progresoGastado + c.progresoBoveda) * 100));
   $("#gastadoHoy").textContent = fmt(c.gastadoHoy);
   $("#bovedaHoy").textContent = fmt(c.bovedaHoy);
   $("#limiteHoy").textContent = fmt(c.limiteHoy);
-
   $("#saldoTotal").textContent = fmt(c.saldoTotal);
   const disp = $("#saldoDisponible");
   disp.textContent = fmt(c.saldoDisponible);
   disp.classList.toggle("negativo", c.saldoDisponible < 0);
-  $("#proximoPago").textContent = estado.fechaProximoPago ? fFechaCorta.format(fechaLocal(estado.fechaProximoPago)) : "—";
+  $("#proximoPago").textContent = c.fechaProximoPago ? fCorta.format(fechaLocal(c.fechaProximoPago)) : "—";
 
-  // Proyección para mañana
   const proy = $("#proyeccion");
   if (conf && c.limiteManana !== null && !c.sinDinero) {
-    const sube = c.limiteManana > c.limiteHoy + 0.005;
-    const baja = c.limiteManana < c.limiteHoy - 0.005;
-    let txt;
-    if (c.excedidoHoy) txt = `Por pasarte hoy, mañana tu límite baja a <b>${fmt(c.limiteManana)}</b>.`;
-    else if (sube) txt = `Si no gastas más hoy, mañana tu límite sube a <b>${fmt(c.limiteManana)}</b>.`;
-    else if (baja) txt = `Mañana tu límite será de <b>${fmt(c.limiteManana)}</b>.`;
-    else txt = `Vas justo: mañana tendrás <b>${fmt(c.limiteManana)}</b> para gastar.`;
+    const txt = c.excedidoHoy
+      ? `Por pasarte hoy, mañana tu límite baja a <b>${fmt(c.limiteManana)}</b>.`
+      : c.limiteManana > c.limiteHoy + 0.005
+        ? `Si no gastas más hoy, mañana tu límite sube a <b>${fmt(c.limiteManana)}</b>.`
+        : `Mañana tu límite será de <b>${fmt(c.limiteManana)}</b>.`;
     proy.innerHTML = txt;
     proy.hidden = false;
   } else proy.hidden = true;
 
-  // Avisos
+  $("#horizonte").hidden = !(conf && c.horizonteDisponible && c.modo !== "manual");
+  const bh = $("#btnHorizonte");
+  bh.textContent = estado.horizonte.activo ? "Desactivar" : "Activar";
+  bh.classList.toggle("activo", !!estado.horizonte.activo);
+
   const aviso = $("#aviso");
   aviso.className = "aviso";
-  if (conf && c.pagoVencido) {
-    aviso.classList.add("aviso--warn");
-    aviso.textContent = "Ya llegó tu día de pago. Inicia un nuevo ciclo en Ajustes para recalcular.";
+  if (conf && c.sinDinero) {
+    aviso.textContent = `Tus pagos fijos y tu bóveda superan tu saldo por ${fmt(Math.abs(c.saldoDisponible))}.`;
     aviso.hidden = false;
-  } else if (conf && c.sinDinero) {
-    aviso.textContent = `Tus gastos fijos y tu bóveda superan tu saldo por ${fmt(Math.abs(c.saldoDisponible))}. Baja el % de ahorro o revisa tus fijos.`;
+  } else if (conf && c.pendientes.length && vista === "inicio") {
+    aviso.classList.add("aviso--warn");
+    aviso.textContent = `Apartado para pagos fijos antes de tu pago: ${c.pendientes.map((f) => f.nombre).join(", ")} (${fmt(c.sumaGastosFijosPendientes)}).`;
     aviso.hidden = false;
   } else aviso.hidden = true;
+
+  $("#balanceTotal").textContent = fmt(c.saldoTotal);
+  $("#ingresosMes").textContent = fmt(c.ingresosMes);
+  $("#gastosMes").textContent = fmt(c.gastosMes);
+
+  const bm = $("#bovedaMonto");
+  bm.textContent = ojoAbierto ? fmt(c.bovedaTotal) : "$ •••••";
+  bm.classList.toggle("oculto", !ojoAbierto);
+  $("#btnOjo").innerHTML = `<i class="ph-bold ${ojoAbierto ? "ph-eye-slash" : "ph-eye"}"></i>`;
+  $("#btnOjo").setAttribute("aria-pressed", String(ojoAbierto));
+  $("#bovedaPctTxt").textContent = `${c.porcentajeAhorro}%`;
+  const bs = $("#btnSobrante");
+  bs.disabled = !conf || c.sobranteHoy <= 0 || c.modo !== "auto";
+  $("span", bs).textContent = c.sobranteHoy > 0 && c.modo === "auto" ? `Sobrante ${fmt(c.sobranteHoy)}` : "Mandar sobrante";
+  $("#btnRetirar").disabled = c.bovedaTotal <= 0;
+
+  $("#deudaTotal").textContent = fmt(c.deudaTotal);
+  const pn = $("#prestamoNeto");
+  pn.textContent = fmt(Math.abs(c.prestamoNeto));
+  pn.className = `num grande ${c.prestamoNeto < 0 ? "rojo" : c.prestamoNeto > 0 ? "verde" : ""}`;
+
+  const rec = movimientos.slice(0, 6);
+  $("#recientes").innerHTML = rec.length ? rec.map(htmlTx).join("") : `<p class="vacio"><i class="ph-fill ph-ghost"></i>Sin actividad todavía</p>`;
 }
 
-function renderBoveda(c) {
-  const monto = $("#bovedaMonto");
-  monto.textContent = ojoAbierto ? fmt(c.bovedaTotal) : "$ •••••";
-  monto.classList.toggle("oculto", !ojoAbierto);
-  const btnOjo = $("#btnOjo");
-  btnOjo.setAttribute("aria-pressed", String(ojoAbierto));
-  btnOjo.setAttribute("aria-label", ojoAbierto ? "Ocultar saldo de la bóveda" : "Mostrar saldo de la bóveda");
-  $("#bovedaDetalle").hidden = !ojoAbierto;
-  $("#bovedaPct").textContent = `${fmt(c.ahorroPorcentajeMonto)} (${c.porcentajeAhorro}%)`;
-  $("#bovedaExtra").textContent = fmt(c.ahorroExtraAcumulado);
-
-  const pct = c.porcentajeAhorro;
-  const fijo = [0, 10, 20, 30].includes(pct);
-  $$("#chipsPct .chip").forEach((b) => {
-    const activo = fijo ? b.dataset.pct === String(pct) : b.dataset.pct === "custom";
-    b.classList.toggle("activo", activo);
-    b.setAttribute("aria-checked", String(activo));
-    if (b.dataset.pct === "custom") b.textContent = fijo ? "Otro" : `Otro · ${pct}%`;
-  });
-  $("#pctNota").textContent = estado.configurado
-    ? `Se calcula sobre ${fmt(c.saldoBase)}, el saldo con el que empezaste este ciclo.`
-    : "Se calcula sobre el saldo con el que empiezas el ciclo.";
-
-  const btnS = $("#btnSobrante");
-  btnS.disabled = !estado.configurado || c.sobranteHoy <= 0;
-  btnS.textContent = c.sobranteHoy > 0 ? `Mandar sobrante · ${fmt(c.sobranteHoy)}` : "Mandar sobrante de hoy";
-  $("#btnRetirar").disabled = c.ahorroExtraAcumulado <= 0;
-}
-
-function htmlMov(m) {
-  let ico = "✦", titulo = "", sub = "", monto = "", clase = "gasto", borrable = true, icoClase = "";
+function infoTx(m) {
   const hora = fHora.format(new Date(m.ts));
   switch (m.tipo) {
-    case "gasto": {
-      const cat = CAT[m.categoria] || CAT.otros;
-      ico = cat.ico;
-      titulo = m.nota || cat.nombre;
-      sub = m.nota ? `${cat.nombre} · ${hora}` : hora;
-      monto = `−${fmt(m.monto)}`;
-      break;
+    case "ingreso": {
+      const cat = CAT_INGRESO.find((c) => c.id === m.categoria) || CAT_INGRESO.at(-1);
+      return { ico: cat.i, cls: "verde", titulo: m.nota || m.categoria || "Ingreso", sub: `${m.categoria || "Ingreso"} · ${hora}${m.aBoveda ? ` · ${ojoAbierto ? fmt(m.aBoveda) : "%"} a bóveda` : ""}`, monto: `+${fmt(m.monto)}`, mcls: "verde" };
     }
-    case "fijo":
-      ico = "📌";
-      titulo = m.nota || "Gasto fijo";
-      sub = `Gasto fijo pagado · ${hora}`;
-      monto = `−${fmt(m.monto)}`;
-      break;
     case "boveda":
-      ico = "🔒"; icoClase = "mov__ico--boveda";
-      titulo = m.nota || "A la bóveda";
-      sub = `Bóveda · ${hora}`;
-      monto = ojoAbierto ? `→ ${fmt(m.monto)}` : "→ $ •••";
-      clase = "boveda";
-      break;
+      return { ico: "ph-lock-key", cls: "rojo", titulo: m.nota || "Sobrante a la bóveda", sub: `Bóveda · ${hora}`, monto: ojoAbierto ? `→ ${fmt(m.monto)}` : "→ $•••", mcls: "gris" };
     case "retiro":
-      ico = "🔓"; icoClase = "mov__ico--boveda";
-      titulo = "Retiro de la bóveda";
-      sub = `${m.nota ? esc(m.nota) + " · " : ""}${hora}`;
-      monto = ojoAbierto ? `+${fmt(m.monto)}` : "+$ •••";
-      clase = "mas";
-      break;
+      return { ico: "ph-lock-key-open", cls: "azul", titulo: m.nota || "Retiro de la bóveda", sub: `Bóveda · ${hora}`, monto: ojoAbierto ? `← ${fmt(m.monto)}` : "← $•••", mcls: "gris" };
     case "ajuste":
-      ico = "✎";
-      titulo = "Ajuste de saldo";
-      sub = hora;
-      monto = `${m.monto >= 0 ? "+" : "−"}${fmt(Math.abs(m.monto))}`;
-      clase = m.monto >= 0 ? "mas" : "gasto";
-      borrable = false;
-      break;
     case "ciclo":
-      ico = "💸";
-      titulo = "Nuevo ciclo";
-      sub = `Saldo inicial · ${hora}`;
-      monto = fmt(m.monto);
-      clase = "mas";
-      borrable = false;
-      break;
+      return { ico: "ph-scales", cls: "", titulo: m.nota || "Ajuste de saldo", sub: `Ajuste · ${hora}`, monto: `${m.monto >= 0 ? "+" : "−"}${fmt(Math.abs(m.monto))}`, mcls: m.monto >= 0 ? "verde" : "" };
+    default: {
+      const cat = CAT_GASTO.find((c) => c.id === m.categoria) || (m.tipo === "fijo" ? CAT_GASTO[4] : CAT_GASTO.at(-1));
+      const extra = m.fijoId || m.tipo === "fijo" ? " · Pago fijo" : m.ignorar ? " · Fuera del diario" : "";
+      return { ico: cat.i, cls: "", titulo: m.nota || m.categoria || "Gasto", sub: `${m.categoria || "Gasto"} · ${hora}${extra}`, monto: `−${fmt(m.monto)}`, mcls: "" };
+    }
   }
-  return `<li class="mov">
-    <span class="mov__ico ${icoClase}" aria-hidden="true">${ico}</span>
-    <span class="mov__info"><span class="mov__titulo">${esc(titulo)}</span><span class="mov__sub">${m.tipo === "retiro" ? sub : esc(sub)}</span></span>
-    <span class="mov__monto mono mov__monto--${clase}">${monto}</span>
-    <button class="borrar ${borrable ? "" : "borrar--vacio"}" data-accion="mov" data-id="${esc(m.id)}" aria-label="Borrar movimiento" ${borrable ? "" : 'tabindex="-1" aria-hidden="true"'}>✕</button>
-  </li>`;
 }
-
-function renderRecientes() {
-  const ul = $("#recientes");
-  const lista = movimientos.filter((m) => m.tipo === "gasto").slice(0, 5);
-  ul.innerHTML = lista.length ? lista.map(htmlMov).join("") : `<li class="vacio">Aún no registras gastos.</li>`;
+function htmlTx(m) {
+  const t = infoTx(m);
+  return `<button class="tx" data-mov="${esc(m.id)}">
+    <span class="tx__izq"><span class="tx__ico ${t.cls ? "tx__ico--" + t.cls : ""}"><i class="ph-fill ${t.ico}"></i></span>
+      <span class="tx__txt"><span class="tx__titulo" style="display:block">${esc(t.titulo)}</span><span class="tx__sub" style="display:block">${esc(t.sub)}</span></span></span>
+    <span class="tx__monto num ${t.mcls ? "tx__monto--" + t.mcls : ""}">${t.monto}</span>
+  </button>`;
 }
 
 function renderHistorial() {
-  const cont = $("#historialLista");
   const lista = movimientos.filter((m) =>
-    filtro === "todo" ? true : filtro === "gasto" ? m.tipo === "gasto" || m.tipo === "fijo" : m.tipo === "boveda" || m.tipo === "retiro"
+    filtro === "todo" ? true : filtro === "ingreso" ? m.tipo === "ingreso" : filtro === "gasto" ? m.tipo === "gasto" || m.tipo === "fijo" : m.tipo === "boveda" || m.tipo === "retiro"
   );
+  const entradas = lista.filter((m) => m.tipo === "ingreso").reduce((a, m) => a + m.monto, 0);
+  const salidas = lista.filter((m) => m.tipo === "gasto" || m.tipo === "fijo").reduce((a, m) => a + m.monto, 0);
+  $("#histEntradas").textContent = fmt(entradas);
+  $("#histSalidas").textContent = fmt(salidas);
+  const cont = $("#historialLista");
   if (!lista.length) {
-    cont.innerHTML = `<p class="vacio">No hay movimientos todavía.</p>`;
+    cont.innerHTML = `<p class="vacio"><i class="ph-fill ph-ghost"></i>Nada por aquí</p>`;
     return;
   }
   const grupos = new Map();
@@ -410,434 +381,612 @@ function renderHistorial() {
     grupos.get(m.dia).push(m);
   }
   cont.innerHTML = [...grupos.entries()]
-    .map(([dia, movs]) => {
-      const gastado = movs.filter((m) => m.tipo === "gasto").reduce((a, m) => a + (Number(m.monto) || 0), 0);
-      return `<div class="dia">
-        <div class="dia__head"><span>${esc(etiquetaDia(dia))}</span>${gastado ? `<b>Gastado ${fmt(gastado)}</b>` : ""}</div>
-        <ul class="lista">${movs.map(htmlMov).join("")}</ul>
-      </div>`;
+    .map(([dia, ms]) => {
+      const g = ms.filter((m) => m.tipo === "gasto" || m.tipo === "fijo").reduce((a, m) => a + m.monto, 0);
+      return `<div class="grupo"><h3 class="grupo__t"><span>${esc(etiquetaDia(dia))}</span>${g ? `<b>−${fmt(g)}</b>` : ""}</h3><div class="lista-tx">${ms.map(htmlTx).join("")}</div></div>`;
     })
     .join("");
 }
 
-function renderCiclo(c) {
-  // Solo rellenamos el formulario cuando los datos guardados cambian,
-  // para no borrar lo que estás escribiendo.
-  const form = $("#formCiclo");
-  const firma = JSON.stringify([estado.saldoTotal, estado.fechaProximoPago, estado.incluirHoy, estado.configurado]);
-  if (firma !== form.dataset.firma && !form.contains(document.activeElement)) {
-    form.dataset.firma = firma;
-    $("#cicloSaldo").value = estado.configurado || estado.saldoTotal ? round2(estado.saldoTotal).toFixed(2) : "";
-    $("#cicloFecha").value = estado.fechaProximoPago || "";
-    $("#cicloIncluirHoy").checked = estado.incluirHoy !== false;
-  }
-  $("#cicloBase").textContent = estado.configurado
-    ? `Ciclo iniciado con ${fmt(c.saldoBase)} libres para el ahorro. Si corriges tu saldo aquí, la base del ahorro no cambia; para cambiarla inicia un nuevo ciclo.`
-    : "";
-  $("#cicloBase").hidden = !estado.configurado;
-  $("#btnNuevoCiclo").hidden = !estado.configurado;
-}
-
-function renderFijos(c) {
-  const fijos = estado.gastosFijos || [];
-  $("#fijosPendientes").textContent = `${fmt(c.sumaGastosFijosPendientes)} pendientes`;
+function renderPagos(c) {
+  // Fijos
+  const fijos = [...(estado.gastosFijos || [])].sort((a, b) => a.dia - b.dia);
+  const pend = new Set(c.pendientes.map((f) => f.id));
+  const mesActual = mesDe(hoyISO());
   $("#listaFijos").innerHTML = fijos.length
     ? fijos
-        .map(
-          (f) => `<li class="fijo ${f.pagado ? "pagado" : ""}">
-        <button class="fijo__check" data-fijo="${esc(f.id)}" aria-label="${f.pagado ? "Marcar como pendiente" : "Marcar como pagado"}: ${esc(f.nombre)}" aria-pressed="${!!f.pagado}">✓</button>
-        <span class="fijo__nombre">${esc(f.nombre)}</span>
-        <span class="fijo__monto mono">${fmt(f.monto)}</span>
-        <button class="borrar" data-accion="fijo" data-id="${esc(f.id)}" aria-label="Quitar ${esc(f.nombre)}">✕</button>
-      </li>`
-        )
+        .map((f) => {
+          const pagado = f.pagadoMes === mesActual;
+          return `<div class="tx ${pagado ? "tx--pagado" : ""}">
+          <button class="tx__izq" data-editar-fijo="${esc(f.id)}" style="flex:1;text-align:left">
+            <span class="tx__ico ${pend.has(f.id) ? "tx__ico--rojo" : ""}"><i class="ph-fill ph-calendar-blank"></i></span>
+            <span class="tx__txt"><span class="tx__titulo" style="display:block">${esc(f.nombre)} ${f.ignorar ? '<i class="ph-fill ph-eye-slash" title="No se aparta del diario"></i>' : ""}</span>
+            <span class="tx__sub" style="display:block">Día ${f.dia} · ${fmt(f.monto)}${pend.has(f.id) ? " · apartado" : ""}</span></span>
+          </button>
+          <span class="tx__acciones">${pagado ? `<span class="cuadro cuadro--ok" title="Pagado este mes"><i class="ph-fill ph-check-circle"></i></span>` : `<button class="cuadro" data-pagar-fijo="${esc(f.id)}" aria-label="Pagar ${esc(f.nombre)}"><i class="ph-bold ph-check"></i></button>`}</span>
+        </div>`;
+        })
         .join("")
-    : `<li class="vacio">Sin gastos fijos. Agrega renta, internet, préstamos…</li>`;
+    : `<p class="vacio">Sin pagos fijos</p>`;
+
+  // Deudas
+  const deudas = estado.deudas || [];
+  $("#listaDeudas").innerHTML = deudas.length
+    ? deudas
+        .map((d) => {
+          const n = Math.max(1, Number(d.plazos) || 1);
+          const cuota = d.total / n;
+          const pagados = (d.pagos || []).filter(Boolean).length;
+          const resta = d.total - cuota * pagados;
+          const bubs = Array.from({ length: n }, (_, i) => `<button class="burbuja ${d.pagos?.[i] ? "pagada" : ""}" data-deuda="${esc(d.id)}" data-plazo="${i}" aria-label="Plazo ${i + 1}">${i + 1}</button>`).join("");
+          return `<div class="deuda">
+          <button class="deuda__cab" data-editar-deuda="${esc(d.id)}">
+            <span><span class="tx__titulo" style="display:block">${esc(d.titulo)}</span><span class="tx__sub" style="display:block">Pago: ${fmt(cuota)} · ${pagados}/${n}</span></span>
+            <b class="num rojo">${fmt(resta)}</b>
+          </button>
+          <div class="burbujas">${bubs}</div>
+          <div class="progreso"><span style="width:${((pagados / n) * 100).toFixed(1)}%"></span></div>
+        </div>`;
+        })
+        .join("")
+    : `<p class="vacio">Libre de deudas</p>`;
+
+  // Préstamos
+  const ps = estado.prestamos || [];
+  $("#meDeben").textContent = fmt(c.meDeben);
+  $("#debo").textContent = fmt(c.debo);
+  $("#listaPrestamos").innerHTML = ps.length
+    ? ps
+        .map((p) => {
+          const md = p.tipo === "meDeben";
+          return `<button class="tx" data-editar-prestamo="${esc(p.id)}">
+          <span class="tx__izq"><span class="tx__ico tx__ico--${md ? "verde" : "rojo"}"><i class="ph-bold ${md ? "ph-arrow-up-right" : "ph-arrow-down-left"}"></i></span>
+          <span class="tx__txt"><span class="tx__titulo" style="display:block">${esc(p.persona)}</span><span class="tx__sub" style="display:block">${md ? "Me debe" : "Le debo"}</span></span></span>
+          <span class="tx__monto num tx__monto--${md ? "verde" : "gris"}">${fmt(p.monto)}</span>
+        </button>`;
+        })
+        .join("")
+    : `<p class="vacio">Sin préstamos activos</p>`;
 }
 
-// ---------- Acciones ----------
-function registrarGasto(monto, cat, nota) {
-  const mov = nuevoMov({ tipo: "gasto", monto, categoria: cat, nota });
-  confirmar({ estado: { saldoTotal: { inc: -monto } }, agregar: [mov] });
-  toast(`Gasto de ${fmt(monto)} guardado`, { accion: "Deshacer", fn: () => borrarMovimiento(mov.id, true) });
+function renderAjustes() {
+  const form = $("#formAjustes");
+  if (form.contains(document.activeElement)) return;
+  const cl = estado.ciclo;
+  $("#setFrecuencia").value = cl.frecuencia;
+  $("#setDia1").value = cl.dia1;
+  $("#setDia2").value = cl.dia2;
+  $("#setDiaMensual").value = cl.diaMensual;
+  $("#setFechaManual").value = cl.fechaManual || "";
+  $("#setHabil").checked = cl.ajustarHabil !== false;
+  $("#setIncluirHoy").checked = cl.incluirHoy !== false;
+  const sel = $("#setAhorro");
+  const pct = String(estado.porcentajeAhorro);
+  if (![...sel.options].some((o) => o.value === pct)) sel.add(new Option(`${pct}%`, pct));
+  sel.value = pct;
+  $("#setManual").checked = !!estado.limiteManual.activo;
+  $("#setManualMonto").value = estado.limiteManual.monto || "";
+  $("#setIngresoBase").value = estado.horizonte.ingresoBase || "";
+  mostrarCamposAjustes();
+}
+function leerCicloForm() {
+  return {
+    frecuencia: $("#setFrecuencia").value,
+    dia1: Number($("#setDia1").value),
+    dia2: Number($("#setDia2").value),
+    diaMensual: Number($("#setDiaMensual").value),
+    fechaManual: $("#setFechaManual").value,
+    ajustarHabil: $("#setHabil").checked,
+    incluirHoy: $("#setIncluirHoy").checked,
+  };
+}
+function mostrarCamposAjustes() {
+  const f = $("#setFrecuencia").value;
+  $("#boxCustom").hidden = f !== "quincenal-custom";
+  $("#boxMensual").hidden = f !== "mensual";
+  $("#boxManual").hidden = f !== "manual";
+  $("#setHabil").closest(".check").hidden = f === "manual";
+  const man = $("#setManual").checked;
+  $("#boxLimiteManual").hidden = !man;
+  $("#ayudaManual").hidden = !man;
+  const prox = proximoPago(hoyISO(), leerCicloForm());
+  $("#setProximo").innerHTML = prox ? `Tu próximo pago: <b>${mayus(fLarga.format(fechaLocal(prox)))}</b>` : "Elige la fecha de tu próximo pago.";
 }
 
-function borrarMovimiento(id, silencioso = false) {
+// ---------- Navegación ----------
+function irA(v) {
+  vista = v;
+  document.body.dataset.vista = v;
+  $$(".nav__btn").forEach((b) => b.classList.toggle("activo", b.dataset.ir === v));
+  cerrarMenuMas();
+  window.scrollTo({ top: 0 });
+  render();
+}
+function abrirMenuMas() {
+  $("#menuMas").hidden = false;
+  $("#btnMas").classList.add("abierto");
+}
+function cerrarMenuMas() {
+  $("#menuMas").hidden = true;
+  $("#btnMas").classList.remove("abierto");
+}
+
+// ---------- Modal genérico ----------
+let alEnviar = null;
+function abrirModal(titulo, html, onSubmit) {
+  $("#modalTitulo").textContent = titulo;
+  $("#modalForm").innerHTML = html;
+  alEnviar = onSubmit;
+  alBorrar = null;
+  $("#modal").hidden = false;
+  cerrarMenuMas();
+  const p = $("#modalForm input[type=text]");
+  if (p && !matchMedia("(pointer: coarse)").matches) p.focus();
+}
+function cerrarModal() {
+  $("#modal").hidden = true;
+  alEnviar = null;
+}
+const campoMontoGrande = (valor = "") => `<div class="monto-grande"><label for="mMonto">Monto</label><div class="campo-dinero"><span>$</span><input class="num" id="mMonto" type="text" inputmode="decimal" placeholder="0.00" value="${esc(valor)}" /></div></div>`;
+const campoMonto = (id, label, valor = "") => `<label class="campo"><span>${label}</span><div class="campo-dinero chico"><span>$</span><input class="num" id="${id}" type="text" inputmode="decimal" placeholder="0.00" value="${esc(valor)}" /></div></label>`;
+const botonesModal = (borrable, texto = "Guardar", color = "rojo") =>
+  `<div class="botones-modal">${borrable ? `<button type="button" class="btn btn-borrar" data-borrar><i class="ph-bold ph-trash"></i></button>` : ""}<button type="submit" class="btn btn--${color}">${texto}</button></div>`;
+let alBorrar = null;
+
+// --- Movimiento (ingreso / gasto) ---
+function modalTx(tipo, mov = null, extra = {}) {
+  const cats = tipo === "ingreso" ? CAT_INGRESO : CAT_GASTO;
+  let cat = mov?.categoria || extra.categoria || cats[0].id;
+  const pct = Number(estado.porcentajeAhorro) || 0;
+  const fecha = mov ? localDateTime(new Date(mov.ts)) : localDateTime();
+  const html = `
+    ${campoMontoGrande(mov ? mov.monto : extra.monto ?? "")}
+    <div><p class="campo" style="text-align:center"><span>Categoría</span></p><div class="chips" id="mChips">${cats
+      .map((c) => `<button type="button" class="chip ${c.id === cat ? "activo" : ""}" data-cat="${esc(c.id)}"><i class="ph-fill ${c.i}"></i> ${esc(c.id)}</button>`)
+      .join("")}</div></div>
+    <input type="text" id="mNota" maxlength="80" placeholder="Concepto / descripción" value="${esc(mov?.nota || extra.nota || "")}" />
+    <input type="datetime-local" id="mFecha" value="${fecha}" aria-label="Fecha y hora" />
+    ${tipo === "gasto" && !extra.fijoId && !mov?.fijoId ? `<label class="check"><input type="checkbox" id="mIgnorar" ${mov?.ignorar ? "checked" : ""} /><span>No contar en el límite diario (gasto extraordinario)</span></label>` : ""}
+    ${tipo === "ingreso" && !mov && pct > 0 ? `<label class="check"><input type="checkbox" id="mApartar" checked /><span><i class="ph-fill ph-lock-key rojo"></i> Apartar ${pct}% a la bóveda</span></label>` : ""}
+    ${botonesModal(!!mov, "Guardar", tipo === "ingreso" ? "verde" : "rojo")}`;
+  abrirModal(mov ? `Editar ${tipo}` : tipo === "ingreso" ? "Nuevo ingreso" : extra.fijoId ? "Pagar fijo" : "Nuevo gasto", html, () => {
+    const monto = parseMonto($("#mMonto").value);
+    if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
+    const fechaTxt = $("#mFecha").value || localDateTime();
+    const d = new Date(fechaTxt);
+    const datos = { tipo, monto, categoria: cat, nota: $("#mNota").value.trim(), ts: d.getTime(), dia: hoyISO(d) };
+    if ($("#mIgnorar")?.checked) datos.ignorar = true;
+    if (mov) {
+      const nuevo = { ...mov, ...datos, ignorar: !!datos.ignorar };
+      const diff = round2(monto - mov.monto);
+      confirmar({ estado: diff ? { saldoTotal: { inc: tipo === "ingreso" ? diff : -diff } } : undefined, agregar: [nuevo] });
+      toast("Movimiento actualizado");
+    } else if (tipo === "ingreso") {
+      const aBoveda = $("#mApartar")?.checked ? round2((monto * pct) / 100) : 0;
+      const m = nuevoMov({ ...datos, aBoveda });
+      confirmar({ estado: { saldoTotal: { inc: monto }, ahorroBoveda: { inc: aBoveda }, configurado: true }, agregar: [m] });
+      toast(aBoveda ? `Ingreso guardado · ${pct}% a la bóveda` : "Ingreso guardado", { accion: "Deshacer", fn: () => borrarMov(m.id, true) });
+    } else {
+      const m = nuevoMov({ ...datos, fijoId: extra.fijoId || undefined });
+      if (!m.fijoId) delete m.fijoId;
+      const cambios = { saldoTotal: { inc: -monto } };
+      if (extra.fijoId) {
+        const mesPago = extra.mesPago || mesDe(hoyISO());
+        cambios.gastosFijos = estado.gastosFijos.map((f) => (f.id === extra.fijoId ? { ...f, pagadoMes: mesPago, movId: m.id } : f));
+      }
+      confirmar({ estado: cambios, agregar: [m] });
+      toast(`Gasto de ${fmt(monto)} guardado`, { accion: "Deshacer", fn: () => borrarMov(m.id, true) });
+    }
+    return true;
+  });
+  $("#mChips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cat]");
+    if (!b) return;
+    cat = b.dataset.cat;
+    $$("#mChips .chip").forEach((x) => x.classList.toggle("activo", x === b));
+  });
+  alBorrar = mov ? () => borrarMov(mov.id) : null;
+}
+
+function modalMovSimple(mov) {
+  const t = infoTx(mov);
+  const borrable = mov.tipo === "boveda" || mov.tipo === "retiro";
+  abrirModal(
+    t.titulo,
+    `<div class="ajuste-sis"><span class="mini-lbl" style="justify-content:center">${esc(t.sub)}</span><b class="num">${ojoAbierto || mov.tipo === "ajuste" || mov.tipo === "ciclo" ? fmt(mov.monto) : "$ •••••"}</b></div>
+     <p class="ayuda" style="text-align:center">${borrable ? "Si lo borras, el movimiento de la bóveda se revierte." : "Los ajustes de saldo no se pueden borrar; haz otro ajuste si te equivocaste."}</p>
+     ${borrable ? botonesModal(true, "Cerrar", "rojo") : ""}`,
+    () => true
+  );
+  alBorrar = borrable ? () => borrarMov(mov.id) : null;
+}
+
+function borrarMov(id, silencioso = false) {
   const m = movimientos.find((x) => x.id === id);
   if (!m) return;
   const monto = Number(m.monto) || 0;
   const ops = { borrar: [id] };
-  if (m.tipo === "gasto") ops.estado = { saldoTotal: { inc: monto } };
-  else if (m.tipo === "boveda") ops.estado = { ahorroExtraAcumulado: { inc: -monto } };
-  else if (m.tipo === "retiro") ops.estado = { ahorroExtraAcumulado: { inc: monto } };
-  else if (m.tipo === "fijo") {
-    const fijos = (estado.gastosFijos || []).map((f) => (f.movId === id ? { ...f, pagado: false, movId: null } : f));
-    ops.estado = { saldoTotal: { inc: monto }, gastosFijos: fijos };
-  } else return; // ajustes y ciclos no se borran
+  if (m.tipo === "gasto" || m.tipo === "fijo") {
+    ops.estado = { saldoTotal: { inc: monto } };
+    if (m.fijoId || m.tipo === "fijo") ops.estado.gastosFijos = estado.gastosFijos.map((f) => (f.movId === id ? { ...f, pagadoMes: null, movId: null } : f));
+  } else if (m.tipo === "ingreso") ops.estado = { saldoTotal: { inc: -monto }, ahorroBoveda: { inc: -(Number(m.aBoveda) || 0) } };
+  else if (m.tipo === "boveda") ops.estado = { ahorroBoveda: { inc: -monto } };
+  else if (m.tipo === "retiro") ops.estado = { ahorroBoveda: { inc: monto } };
+  else return;
   confirmar(ops);
-  if (!silencioso) toast("Movimiento borrado");
+  if (!silencioso) toast("Movimiento eliminado");
 }
 
-function toggleFijo(id) {
-  const fijos = estado.gastosFijos || [];
-  const f = fijos.find((x) => x.id === id);
-  if (!f) return;
-  const monto = Number(f.monto) || 0;
-  if (!f.pagado) {
-    const mov = nuevoMov({ tipo: "fijo", monto, nota: f.nombre, fijoId: f.id });
-    confirmar({
-      estado: { saldoTotal: { inc: -monto }, gastosFijos: fijos.map((x) => (x.id === id ? { ...x, pagado: true, movId: mov.id } : x)) },
-      agregar: [mov],
-    });
-    toast(`${f.nombre} pagado: ${fmt(monto)} descontado de tu saldo`);
-  } else {
-    confirmar({
-      estado: { saldoTotal: { inc: monto }, gastosFijos: fijos.map((x) => (x.id === id ? { ...x, pagado: false, movId: null } : x)) },
-      borrar: f.movId ? [f.movId] : [],
-    });
-  }
-}
-
-function quitarFijo(id) {
-  confirmar({ estado: { gastosFijos: (estado.gastosFijos || []).filter((f) => f.id !== id) } });
-}
-
-function setTab(tab, enfocar) {
-  document.body.dataset.tab = tab;
-  $$(".tab").forEach((t) => t.classList.toggle("activo", t.dataset.go === tab));
-  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
-  if (enfocar) setTimeout(() => enfocar.focus(), 50);
-}
-
-const esEscritorio = () => matchMedia("(min-width: 1024px)").matches;
-
-// ---------- Modal ----------
-let modalSubmit = null;
-function abrirModal({ titulo, html, onSubmit }) {
-  $("#modalTitulo").textContent = titulo;
-  $("#modalForm").innerHTML = `${html}
-    <div class="modal__botones">
-      <button type="button" class="btn btn--sec" data-cerrar>Cancelar</button>
-      <button type="submit" class="btn btn--primario">Confirmar</button>
-    </div>`;
-  modalSubmit = onSubmit;
-  $("#modal").hidden = false;
-  const primero = $("#modalForm input");
-  if (primero && !matchMedia("(pointer: coarse)").matches) primero.focus();
-}
-function cerrarModal() {
-  $("#modal").hidden = true;
-  modalSubmit = null;
-}
-
-const campoMonto = (id, valor = "", label = "Monto") => `
-  <label class="campo"><span class="campo__label">${label}</span>
-    <div class="input input--prefijo"><span class="mono">$</span><input class="mono" type="text" inputmode="decimal" id="${id}" value="${valor}" placeholder="0.00" /></div>
-  </label>`;
-
-function modalBoveda() {
-  const c = calcular(estado, movimientos);
-  abrirModal({
-    titulo: "Mandar a la bóveda",
-    html: `<p class="nota">Este dinero sale de tu disponible y queda escondido. Lo que mandes de más hará que tu límite de los próximos días baje.</p>
-      ${campoMonto("mMonto", c.sobranteHoy > 0 ? c.sobranteHoy.toFixed(2) : "")}`,
-    onSubmit() {
-      const monto = parseMonto($("#mMonto").value);
-      const maximo = Math.max(0, calcular(estado, movimientos).saldoDisponible);
-      if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
-      if (monto > maximo + 0.001) return toast(`Solo tienes ${fmt(maximo)} disponibles`, { error: true });
-      const mov = nuevoMov({ tipo: "boveda", monto, nota: "Sobrante del día" });
-      confirmar({ estado: { ahorroExtraAcumulado: { inc: monto } }, agregar: [mov] });
-      toast("Guardado en la bóveda 🔒");
+// --- Saldo ---
+function modalAjustar() {
+  abrirModal(
+    "Ajustar saldo",
+    `<div class="ajuste-sis"><span class="mini-lbl" style="justify-content:center">Saldo en la app</span><b class="num">${fmt(estado.saldoTotal)}</b></div>
+     ${campoMonto("mReal", "Saldo real (efectivo + banco)")}
+     <p class="ayuda">Se registra la diferencia como ajuste. Tu bóveda sigue escondida dentro de este saldo.</p>
+     ${botonesModal(false, "Aplicar corrección")}`,
+    () => {
+      const real = parseMonto($("#mReal").value);
+      if (!(real >= 0)) return toast("Escribe tu saldo real", { error: true });
+      const diff = round2(real - estado.saldoTotal);
+      if (Math.abs(diff) < 0.01) return true;
+      confirmar({ estado: { saldoTotal: real, configurado: true }, agregar: [nuevoMov({ tipo: "ajuste", monto: diff, nota: "Ajuste manual" })] });
+      toast("Saldo ajustado");
       return true;
-    },
-  });
+    }
+  );
 }
 
+// --- Bóveda ---
+function modalSobrante() {
+  const c = calcular(estado, movimientos);
+  abrirModal(
+    "Mandar a la bóveda",
+    `<p class="ayuda">Este dinero se esconde en la bóveda. Lo que mandes de más hará que tu límite de los próximos días baje.</p>
+     ${campoMontoGrande(c.sobranteHoy > 0 ? c.sobranteHoy.toFixed(2) : "")}
+     ${botonesModal(false, "Guardar en bóveda")}`,
+    () => {
+      const monto = parseMonto($("#mMonto").value);
+      const max = Math.max(0, calcular(estado, movimientos).saldoDisponible);
+      if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
+      if (monto > max + 0.001) return toast(`Solo tienes ${fmt(max)} disponibles`, { error: true });
+      confirmar({ estado: { ahorroBoveda: { inc: monto } }, agregar: [nuevoMov({ tipo: "boveda", monto, nota: "Sobrante del día" })] });
+      toast("Guardado en la bóveda");
+      return true;
+    }
+  );
+}
 function modalRetiro() {
-  const extra = Number(estado.ahorroExtraAcumulado) || 0;
-  abrirModal({
-    titulo: "Retirar de la bóveda",
-    html: `<p class="nota">Puedes retirar el extra acumulado${ojoAbierto ? ` (${fmt(extra)})` : ""}. Para liberar el porcentaje del ciclo, bájalo a 0%. El dinero regresa a tu disponible.</p>
-      ${campoMonto("mMonto")}
-      <label class="campo"><span class="campo__label">Motivo (opcional)</span><div class="input"><input type="text" id="mNota" maxlength="60" placeholder="Ej. Emergencia" /></div></label>`,
-    onSubmit() {
+  const b = Number(estado.ahorroBoveda) || 0;
+  abrirModal(
+    "Retirar de la bóveda",
+    `<p class="ayuda">El dinero regresa a tu disponible${ojoAbierto ? ` (tienes ${fmt(b)})` : ""}. Úsalo solo para emergencias.</p>
+     ${campoMontoGrande()}
+     <input type="text" id="mNota" maxlength="60" placeholder="Motivo (opcional)" />
+     ${botonesModal(false, "Retirar")}`,
+    () => {
       const monto = parseMonto($("#mMonto").value);
       if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
-      if (monto > extra + 0.001) return toast("No tienes tanto en el extra de la bóveda", { error: true });
-      const mov = nuevoMov({ tipo: "retiro", monto, nota: $("#mNota").value.trim() });
-      confirmar({ estado: { ahorroExtraAcumulado: { inc: -monto } }, agregar: [mov] });
+      if (monto > b + 0.001) return toast("No tienes tanto en la bóveda", { error: true });
+      confirmar({ estado: { ahorroBoveda: { inc: -monto } }, agregar: [nuevoMov({ tipo: "retiro", monto, nota: $("#mNota").value.trim() })] });
       toast("Retiro registrado");
       return true;
-    },
-  });
+    }
+  );
 }
 
-function modalNuevoCiclo() {
-  const c = calcular(estado, movimientos);
-  abrirModal({
-    titulo: "Nuevo ciclo",
-    html: `<p class="nota">Escribe cuánto tienes ahora en total (con lo que te acaban de pagar) y la fecha de tu siguiente pago.</p>
-      ${campoMonto("mSaldo", "", "Saldo total actual")}
-      <label class="campo"><span class="campo__label">Fecha del siguiente pago</span><div class="input"><input type="date" id="mFecha" /></div></label>
-      <label class="switch"><input type="checkbox" id="mGuardar" checked /><span class="switch__ui" aria-hidden="true"></span>
-        <span class="switch__txt"><b>Guardar el ahorro de este ciclo</b><small>Pasa el ${c.porcentajeAhorro}% apartado al extra acumulado de la bóveda.</small></span></label>
-      <label class="switch"><input type="checkbox" id="mFijos" checked /><span class="switch__ui" aria-hidden="true"></span>
-        <span class="switch__txt"><b>Reiniciar gastos fijos</b><small>Vuelven a quedar pendientes para este ciclo.</small></span></label>`,
-    onSubmit() {
-      const saldo = parseMonto($("#mSaldo").value);
-      const fecha = $("#mFecha").value;
-      if (!(saldo >= 0)) return toast("Escribe tu saldo actual", { error: true });
-      if (!fecha || fecha <= hoyISO()) return toast("La fecha del siguiente pago debe ser futura", { error: true });
-      const extraNuevo = round2((Number(estado.ahorroExtraAcumulado) || 0) + ($("#mGuardar").checked ? c.ahorroPorcentajeMonto : 0));
-      const cambios = {
-        saldoTotal: saldo,
-        saldoBase: round2(Math.max(0, saldo - extraNuevo)),
-        ahorroExtraAcumulado: extraNuevo,
-        fechaProximoPago: fecha,
-        configurado: true,
-      };
-      if ($("#mFijos").checked) cambios.gastosFijos = (estado.gastosFijos || []).map((f) => ({ ...f, pagado: false, movId: null }));
-      confirmar({ estado: cambios, agregar: [nuevoMov({ tipo: "ciclo", monto: saldo, nota: "Nuevo ciclo" })] });
-      toast("¡Nuevo ciclo iniciado!");
+// --- Fijos ---
+const opcionesDias = (sel) => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === Number(sel) ? "selected" : ""}>${i + 1}</option>`).join("");
+function modalFijo(f = null) {
+  abrirModal(
+    f ? "Editar pago fijo" : "Pago fijo",
+    `<input type="text" id="mNombre" maxlength="40" placeholder="Servicio (ej. Renta, Internet)" value="${esc(f?.nombre || "")}" />
+     <div class="dos-col">${campoMonto("mMontoF", "Monto", f?.monto ?? "")}<label class="campo"><span>Día del mes</span><select id="mDia">${opcionesDias(f?.dia || new Date().getDate())}</select></label></div>
+     <label class="check"><input type="checkbox" id="mIgnorarF" ${f?.ignorar ? "checked" : ""} /><span>No apartarlo del diario</span></label>
+     ${botonesModal(!!f)}`,
+    () => {
+      const nombre = $("#mNombre").value.trim();
+      const monto = parseMonto($("#mMontoF").value);
+      if (!nombre) return toast("Ponle nombre", { error: true });
+      if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
+      const datos = { nombre, monto, dia: Number($("#mDia").value), ignorar: $("#mIgnorarF").checked };
+      const lista = f ? estado.gastosFijos.map((x) => (x.id === f.id ? { ...x, ...datos } : x)) : [...estado.gastosFijos, { id: genId(10), pagadoMes: null, movId: null, ...datos }];
+      confirmar({ estado: { gastosFijos: lista } });
+      toast("Pago fijo guardado");
       return true;
-    },
-  });
+    }
+  );
+  alBorrar = f ? () => { confirmar({ estado: { gastosFijos: estado.gastosFijos.filter((x) => x.id !== f.id) } }); toast("Pago fijo eliminado"); } : null;
+}
+function pagarFijo(id) {
+  const f = estado.gastosFijos.find((x) => x.id === id);
+  if (!f) return;
+  const p = calc?.pendientes.find((x) => x.id === id);
+  modalTx("gasto", null, { fijoId: id, monto: f.monto, nota: f.nombre, categoria: "Servicios", mesPago: p ? mesDe(p.vence) : mesDe(hoyISO()) });
 }
 
-// ---------- Toasts ----------
-function toast(texto, { error = false, accion, fn } = {}) {
-  const el = document.createElement("div");
-  el.className = `toast${error ? " toast--error" : ""}`;
-  el.innerHTML = `<span>${esc(texto)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ""}`;
-  if (accion) {
-    $("button", el).addEventListener("click", () => {
-      fn?.();
-      el.remove();
-    });
-  }
-  $("#toasts").appendChild(el);
-  setTimeout(() => el.remove(), accion ? 5000 : 3200);
+// --- Deudas ---
+function modalDeuda(d = null) {
+  abrirModal(
+    d ? "Editar deuda" : "Deuda a plazos",
+    `<input type="text" id="mTitulo" maxlength="40" placeholder="Concepto (ej. Celular)" value="${esc(d?.titulo || "")}" />
+     <div class="dos-col">${campoMonto("mTotal", "Monto total", d?.total ?? "")}<label class="campo"><span>Plazos</span><input type="text" inputmode="numeric" id="mPlazos" placeholder="12" value="${esc(d?.plazos ?? "")}" /></label></div>
+     ${botonesModal(!!d)}`,
+    () => {
+      const titulo = $("#mTitulo").value.trim();
+      const total = parseMonto($("#mTotal").value);
+      const plazos = parseInt($("#mPlazos").value, 10);
+      if (!titulo) return toast("Ponle nombre", { error: true });
+      if (!(total > 0)) return toast("Escribe el monto total", { error: true });
+      if (!(plazos >= 1 && plazos <= 60)) return toast("Los plazos van de 1 a 60", { error: true });
+      const pagos = d && d.plazos === plazos ? d.pagos : Array.from({ length: plazos }, (_, i) => !!d?.pagos?.[i]);
+      const nueva = { id: d?.id || genId(10), titulo, total, plazos, pagos };
+      confirmar({ estado: { deudas: d ? estado.deudas.map((x) => (x.id === d.id ? nueva : x)) : [...estado.deudas, nueva] } });
+      toast("Deuda guardada");
+      return true;
+    }
+  );
+  alBorrar = d ? () => { confirmar({ estado: { deudas: estado.deudas.filter((x) => x.id !== d.id) } }); toast("Deuda eliminada"); } : null;
+}
+function togglePlazo(id, i) {
+  confirmar({ estado: { deudas: estado.deudas.map((d) => (d.id === id ? { ...d, pagos: Array.from({ length: d.plazos }, (_, k) => (k === i ? !d.pagos?.[k] : !!d.pagos?.[k])) } : d)) } });
+}
+
+// --- Préstamos ---
+function modalPrestamo(p = null) {
+  let tipo = p?.tipo || "meDeben";
+  abrirModal(
+    p ? "Editar préstamo" : "Préstamo personal",
+    `<div class="segmento" id="mSeg"><button type="button" data-v="meDeben" class="${tipo === "meDeben" ? "activo" : ""}">Me deben</button><button type="button" data-v="debo" class="${tipo === "debo" ? "activo" : ""}">Debo</button></div>
+     <input type="text" id="mPersona" maxlength="40" placeholder="Nombre de la persona" value="${esc(p?.persona || "")}" />
+     ${campoMonto("mMontoP", "Monto", p?.monto ?? "")}
+     ${botonesModal(!!p)}`,
+    () => {
+      const persona = $("#mPersona").value.trim();
+      const monto = parseMonto($("#mMontoP").value);
+      if (!persona) return toast("Escribe el nombre", { error: true });
+      if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
+      const nuevo = { id: p?.id || genId(10), tipo, persona, monto };
+      confirmar({ estado: { prestamos: p ? estado.prestamos.map((x) => (x.id === p.id ? nuevo : x)) : [...estado.prestamos, nuevo] } });
+      toast("Préstamo guardado");
+      return true;
+    }
+  );
+  $("#mSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-v]");
+    if (!b) return;
+    tipo = b.dataset.v;
+    $$("#mSeg button").forEach((x) => x.classList.toggle("activo", x === b));
+  });
+  alBorrar = p ? () => { confirmar({ estado: { prestamos: estado.prestamos.filter((x) => x.id !== p.id) } }); toast("Préstamo liquidado"); } : null;
+}
+
+// --- Datos ---
+function exportar() {
+  const blob = new Blob([JSON.stringify({ app: "godsplan-finanzas", version: 2, exportado: new Date().toISOString(), estado, movimientos }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `GodsPlan_Finanzas_${hoyISO()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function reemplazarTodo(nuevoEstado, nuevosMovs) {
+  const viejos = movimientos.map((m) => m.id);
+  estado = normalizar(nuevoEstado);
+  movimientos = [...nuevosMovs].sort((a, b) => b.ts - a.ts);
+  guardarCache();
+  render();
+  if (!fb) return;
+  // Firestore permite 500 operaciones por lote
+  fb.aplicar(codigo, { estado: { ...estado } }).promesa.catch(manejarError);
+  for (let i = 0; i < viejos.length; i += 450) fb.aplicar(codigo, { borrar: viejos.slice(i, i + 450) }).promesa.catch(manejarError);
+  for (let i = 0; i < movimientos.length; i += 450) fb.aplicar(codigo, { agregar: movimientos.slice(i, i + 450) }).promesa.catch(manejarError);
+}
+function importar(archivo) {
+  const r = new FileReader();
+  r.onload = () => {
+    let j;
+    try { j = JSON.parse(r.result); } catch { return toast("Archivo JSON inválido", { error: true }); }
+    if (!j || typeof j !== "object" || !j.estado) return toast("Ese archivo no es un respaldo de esta app", { error: true });
+    const movs = (Array.isArray(j.movimientos) ? j.movimientos : []).filter((m) => m && m.id && m.tipo && Number.isFinite(Number(m.monto))).map((m) => ({ ...m, monto: Number(m.monto), ts: Number(m.ts) || Date.now(), dia: m.dia || hoyISO(new Date(Number(m.ts) || Date.now())) }));
+    abrirModal(
+      "Importar respaldo",
+      `<p class="ayuda">Esto <b>reemplaza</b> todos tus datos actuales por los del archivo (${movs.length} movimientos). Te recomiendo exportar primero.</p>${botonesModal(false, "Reemplazar")}`,
+      () => {
+        reemplazarTodo(j.estado, movs);
+        toast("Datos importados");
+        return true;
+      }
+    );
+  };
+  r.readAsText(archivo);
+}
+function modalBorrarTodo() {
+  abrirModal(
+    "Borrar todos los datos",
+    `<p class="ayuda">Se borra tu saldo, bóveda, movimientos, fijos, deudas y préstamos de este código. No se puede deshacer.</p>
+     <label class="campo"><span>Escribe BORRAR para confirmar</span><input type="text" id="mConfirmar" autocapitalize="characters" /></label>
+     ${botonesModal(false, "Borrar todo")}`,
+    () => {
+      if ($("#mConfirmar").value.trim().toUpperCase() !== "BORRAR") return toast("Escribe BORRAR", { error: true });
+      reemplazarTodo(clonar(ESTADO_INICIAL), []);
+      toast("Datos eliminados");
+      return true;
+    }
+  );
+}
+
+// ---------- Toast ----------
+let tToast;
+function toast(msg, { error = false, accion, fn } = {}) {
+  const t = $("#toast");
+  $("#toastMsg").textContent = msg;
+  t.classList.toggle("error", error);
+  $("i", t).className = `ph-bold ${error ? "ph-warning-circle" : "ph-check-circle"}`;
+  const b = $("#toastAccion");
+  b.hidden = !accion;
+  b.textContent = accion || "";
+  b.onclick = accion ? () => { fn?.(); t.classList.remove("visible"); } : null;
+  t.classList.add("visible");
+  clearTimeout(tToast);
+  tToast = setTimeout(() => t.classList.remove("visible"), accion ? 5000 : 3000);
   return false;
 }
 
 // ---------- Eventos ----------
-function montarEventos() {
-  // Categorías
-  $("#chipsCategoria").innerHTML = CATEGORIAS.map(
-    (c) => `<button type="button" class="chip ${c.id === categoria ? "activo" : ""}" data-cat="${c.id}" role="radio" aria-checked="${c.id === categoria}">${c.ico} ${c.nombre}</button>`
-  ).join("");
-  $("#chipsCategoria").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-cat]");
-    if (!b) return;
-    categoria = b.dataset.cat;
-    $$("#chipsCategoria .chip").forEach((x) => {
-      x.classList.toggle("activo", x === b);
-      x.setAttribute("aria-checked", String(x === b));
-    });
-  });
+function montar() {
+  ["#setDia1", "#setDia2", "#setDiaMensual"].forEach((s) => ($(s).innerHTML = opcionesDias(1)));
 
-  // Registrar gasto
-  $("#formGasto").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const monto = parseMonto($("#gastoMonto").value);
-    if (!(monto > 0)) {
-      toast("Escribe un monto mayor a 0", { error: true });
-      $("#gastoMonto").focus();
-      return;
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    const ir = t.closest("[data-ir]");
+    if (ir) return irA(ir.dataset.ir);
+    const mov = t.closest("[data-mov]");
+    if (mov) {
+      const m = movimientos.find((x) => x.id === mov.dataset.mov);
+      if (!m) return;
+      if (m.tipo === "ingreso" || m.tipo === "gasto") return modalTx(m.tipo, m);
+      return modalMovSimple(m);
     }
-    registrarGasto(monto, categoria, $("#gastoNota").value.trim());
-    $("#gastoMonto").value = "";
-    $("#gastoNota").value = "";
-    document.activeElement?.blur();
+    const nuevo = t.closest("[data-nuevo]");
+    if (nuevo) return modalTx(nuevo.dataset.nuevo);
+    const ef = t.closest("[data-editar-fijo]");
+    if (ef) return modalFijo(estado.gastosFijos.find((x) => x.id === ef.dataset.editarFijo));
+    const pf = t.closest("[data-pagar-fijo]");
+    if (pf) return pagarFijo(pf.dataset.pagarFijo);
+    const bub = t.closest("[data-plazo]");
+    if (bub) return togglePlazo(bub.dataset.deuda, Number(bub.dataset.plazo));
+    const ed = t.closest("[data-editar-deuda]");
+    if (ed) return modalDeuda(estado.deudas.find((x) => x.id === ed.dataset.editarDeuda));
+    const ep = t.closest("[data-editar-prestamo]");
+    if (ep) return modalPrestamo(estado.prestamos.find((x) => x.id === ep.dataset.editarPrestamo));
   });
 
-  // Tabs (móvil)
-  $(".tabbar").addEventListener("click", (e) => {
-    const t = e.target.closest("[data-go]");
-    if (t) setTab(t.dataset.go);
+  $("#btnMas").addEventListener("click", () => ($("#menuMas").hidden ? abrirMenuMas() : cerrarMenuMas()));
+  $("#menuMas").addEventListener("click", (e) => { if (e.target === e.currentTarget) cerrarMenuMas(); });
+
+  $("#btnTema").addEventListener("click", () => {
+    const oscuro = document.documentElement.classList.toggle("dark");
+    try { localStorage.setItem("gpf.tema", oscuro ? "oscuro" : "claro"); } catch {}
+    pintarIconoTema();
   });
 
-  $("#btnConfigurar").addEventListener("click", () => {
-    if (esEscritorio()) {
-      $("#ciclo").scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => $("#cicloSaldo").focus(), 300);
-    } else setTab("ajustes", $("#cicloSaldo"));
-  });
-
-  // Bóveda
-  $("#btnOjo").addEventListener("click", () => {
-    ojoAbierto = !ojoAbierto;
-    render();
-  });
-  $("#chipsPct").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-pct]");
-    if (!b) return;
-    if (b.dataset.pct === "custom") {
-      const f = $("#formPctCustom");
-      f.hidden = !f.hidden;
-      if (!f.hidden) {
-        $("#pctCustom").value = estado.porcentajeAhorro ?? "";
-        $("#pctCustom").focus();
-      }
-      return;
-    }
-    $("#formPctCustom").hidden = true;
-    confirmar({ estado: { porcentajeAhorro: Number(b.dataset.pct) } });
-  });
-  $("#formPctCustom").addEventListener("submit", (e) => {
+  $("#formSetup").addEventListener("submit", (e) => {
     e.preventDefault();
-    const n = parseMonto($("#pctCustom").value);
-    if (!(n >= 0 && n <= 100)) return toast("El porcentaje va de 0 a 100", { error: true });
-    confirmar({ estado: { porcentajeAhorro: n } });
-    $("#formPctCustom").hidden = true;
+    const s = parseMonto($("#setupSaldo").value);
+    if (!(s >= 0)) return toast("Escribe cuánto tienes", { error: true });
+    confirmar({ estado: { saldoTotal: s, configurado: true }, agregar: [nuevoMov({ tipo: "ajuste", monto: s, nota: "Saldo inicial" })] });
+    toast("¡Listo! Revisa tu día de pago en Ajustes");
   });
-  $("#btnSobrante").addEventListener("click", modalBoveda);
+  $("#btnAjustar").addEventListener("click", modalAjustar);
+  $("#btnOjo").addEventListener("click", () => { ojoAbierto = !ojoAbierto; render(); });
+  $("#btnSobrante").addEventListener("click", modalSobrante);
   $("#btnRetirar").addEventListener("click", modalRetiro);
+  $("#btnHorizonte").addEventListener("click", () => {
+    if (!estado.horizonte.activo && !(Number(estado.horizonte.ingresoBase) > 0)) {
+      toast("Primero pon tu ingreso base en Ajustes", { error: true });
+      return irA("ajustes");
+    }
+    confirmar({ estado: { horizonte: { ...estado.horizonte, activo: !estado.horizonte.activo } } });
+  });
 
-  // Historial: filtros
   $("#filtros").addEventListener("click", (e) => {
     const b = e.target.closest("[data-f]");
     if (!b) return;
     filtro = b.dataset.f;
-    $$("#filtros .chip").forEach((x) => {
-      x.classList.toggle("activo", x === b);
-      x.setAttribute("aria-checked", String(x === b));
-    });
+    $$("#filtros .pill").forEach((x) => x.classList.toggle("activo", x === b));
     renderHistorial();
   });
 
-  // Borrar con doble toque (movimientos y fijos)
-  let pendiente = null;
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest(".borrar");
-    if (!b || b.classList.contains("borrar--vacio")) return;
-    if (pendiente && pendiente.el === b) {
-      clearTimeout(pendiente.t);
-      pendiente = null;
-      if (b.dataset.accion === "fijo") quitarFijo(b.dataset.id);
-      else borrarMovimiento(b.dataset.id);
-      return;
-    }
-    if (pendiente) {
-      pendiente.el.classList.remove("confirmar");
-      pendiente.el.textContent = "✕";
-      clearTimeout(pendiente.t);
-    }
-    b.classList.add("confirmar");
-    b.textContent = "¿Borrar?";
-    pendiente = {
-      el: b,
-      t: setTimeout(() => {
-        b.classList.remove("confirmar");
-        b.textContent = "✕";
-        pendiente = null;
-      }, 3000),
-    };
-  });
+  $("#btnNuevoFijo").addEventListener("click", () => modalFijo());
+  $("#btnNuevaDeuda").addEventListener("click", () => modalDeuda());
+  $("#btnNuevoPrestamo").addEventListener("click", () => modalPrestamo());
 
-  // Ciclo
-  $("#formCiclo").addEventListener("submit", (e) => {
+  $("#formAjustes").addEventListener("change", mostrarCamposAjustes);
+  $("#formAjustes").addEventListener("submit", (e) => {
     e.preventDefault();
-    const saldo = parseMonto($("#cicloSaldo").value);
-    const fecha = $("#cicloFecha").value;
-    const incluirHoy = $("#cicloIncluirHoy").checked;
-    if (!(saldo >= 0)) return toast("Escribe tu saldo actual", { error: true });
-    if (!fecha) return toast("Elige la fecha de tu próximo pago", { error: true });
-    if (fecha < hoyISO()) return toast("La fecha de pago ya pasó: elige una futura", { error: true });
-    const cambios = { fechaProximoPago: fecha, incluirHoy };
-    const agregar = [];
-    if (!estado.configurado) {
-      Object.assign(cambios, { saldoTotal: saldo, saldoBase: round2(Math.max(0, saldo - (Number(estado.ahorroExtraAcumulado) || 0))), configurado: true });
-      agregar.push(nuevoMov({ tipo: "ciclo", monto: saldo, nota: "Inicio" }));
-    } else {
-      const diff = round2(saldo - (Number(estado.saldoTotal) || 0));
-      if (Math.abs(diff) >= 0.01) {
-        cambios.saldoTotal = saldo;
-        agregar.push(nuevoMov({ tipo: "ajuste", monto: diff }));
-      }
-    }
-    confirmar({ estado: cambios, agregar });
+    const ciclo = leerCicloForm();
+    if (ciclo.frecuencia === "manual" && (!ciclo.fechaManual || ciclo.fechaManual <= hoyISO())) return toast("Elige una fecha de pago futura", { error: true });
+    if (ciclo.frecuencia === "quincenal-custom" && ciclo.dia1 === ciclo.dia2) return toast("Los dos días de pago deben ser distintos", { error: true });
+    const manual = $("#setManual").checked;
+    const montoManual = parseMonto($("#setManualMonto").value);
+    if (manual && !(montoManual > 0)) return toast("Escribe tu límite diario manual", { error: true });
+    const base = parseMonto($("#setIngresoBase").value);
+    confirmar({
+      estado: {
+        ciclo,
+        porcentajeAhorro: Number($("#setAhorro").value),
+        limiteManual: { activo: manual, monto: manual ? montoManual : Number(estado.limiteManual.monto) || 0 },
+        horizonte: { ...estado.horizonte, ingresoBase: base > 0 ? base : 0, activo: base > 0 ? estado.horizonte.activo : false },
+      },
+    });
     document.activeElement?.blur();
-    toast("Ciclo guardado");
-    if (!esEscritorio()) setTab("hoy");
-  });
-  $("#cicloIncluirHoy").addEventListener("change", (e) => {
-    if (estado.configurado) confirmar({ estado: { incluirHoy: e.target.checked } });
-  });
-  $("#btnNuevoCiclo").addEventListener("click", modalNuevoCiclo);
-
-  // Fijos
-  $("#formFijo").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const nombre = $("#fijoNombre").value.trim();
-    const monto = parseMonto($("#fijoMonto").value);
-    if (!nombre) return toast("Ponle nombre al gasto fijo", { error: true });
-    if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
-    confirmar({ estado: { gastosFijos: [...(estado.gastosFijos || []), { id: genId(10), nombre, monto, pagado: false, movId: null }] } });
-    $("#fijoNombre").value = "";
-    $("#fijoMonto").value = "";
-    $("#fijoNombre").focus();
-  });
-  $("#listaFijos").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-fijo]");
-    if (b) toggleFijo(b.dataset.fijo);
+    toast("Ajustes guardados");
   });
 
-  // Sincronización
   $("#btnCopiar").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(codigo);
-      toast("Código copiado");
-    } catch {
-      toast("No se pudo copiar; selecciónalo a mano", { error: true });
-    }
+    try { await navigator.clipboard.writeText(codigo); toast("Código copiado"); } catch { toast("No se pudo copiar: selecciónalo a mano", { error: true }); }
   });
   $("#formCodigo").addEventListener("submit", (e) => {
     e.preventDefault();
-    const nuevo = $("#codigoNuevo").value.trim().toLowerCase();
-    if (!/^[a-z0-9-]{12,40}$/.test(nuevo)) return toast("Ese código no es válido", { error: true });
-    if (nuevo === codigo) return toast("Ya estás usando ese código");
-    codigo = nuevo;
+    const n = $("#codigoNuevo").value.trim().toLowerCase();
+    if (!/^[a-z0-9-]{12,40}$/.test(n)) return toast("Ese código no es válido", { error: true });
+    if (n === codigo) return toast("Ya estás usando ese código");
+    codigo = n;
     localStorage.setItem(LS_CODIGO, codigo);
     cargarCache();
     $("#codigoNuevo").value = "";
     render();
-    escucharCodigo();
+    escuchar();
     toast("Listo: ahora ves los datos de ese código");
   });
+  $("#btnExportar").addEventListener("click", exportar);
+  $("#btnImportar").addEventListener("click", () => $("#archivoImportar").click());
+  $("#archivoImportar").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ""; });
+  $("#btnBorrarTodo").addEventListener("click", modalBorrarTodo);
 
   // Modal
   $("#modal").addEventListener("click", (e) => {
-    if (e.target.closest("[data-cerrar]")) cerrarModal();
+    if (e.target.closest("[data-cerrar]")) return cerrarModal();
+    const b = e.target.closest("[data-borrar]");
+    if (!b) return;
+    if (!b.classList.contains("confirmar")) {
+      b.classList.add("confirmar");
+      b.textContent = "¿Borrar?";
+      setTimeout(() => { if (b.isConnected) { b.classList.remove("confirmar"); b.innerHTML = '<i class="ph-bold ph-trash"></i>'; } }, 3000);
+      return;
+    }
+    alBorrar?.();
+    cerrarModal();
   });
   $("#modalForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    if (modalSubmit?.() === true) cerrarModal();
+    if (alEnviar?.() === true) cerrarModal();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("#modal").hidden) cerrarModal();
+    if (e.key !== "Escape") return;
+    if (!$("#modal").hidden) cerrarModal();
+    else cerrarMenuMas();
   });
 
-  // Cambio de día y conexión
-  const revisarDia = () => {
-    if (hoyISO() !== ultimoDia) {
-      ultimoDia = hoyISO();
-      render();
-    }
-  };
+  const revisarDia = () => { if (hoyISO() !== ultimoDia) { ultimoDia = hoyISO(); render(); } };
   setInterval(revisarDia, 60_000);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && revisarDia());
   addEventListener("online", () => setSync("pendiente", "Reconectando…"));
-  addEventListener("offline", () => setSync("offline", "Sin internet · guardado local"));
+  addEventListener("offline", () => setSync("offline", "Sin internet"));
+}
+function pintarIconoTema() {
+  const oscuro = document.documentElement.classList.contains("dark");
+  $("#btnTema").innerHTML = `<i class="ph-bold ${oscuro ? "ph-sun" : "ph-moon"}"></i>`;
+  document.querySelector('meta[name="theme-color"]').content = oscuro ? "#000000" : "#f4f4f5";
 }
 
 // ---------- Arranque ----------
-montarEventos();
+montar();
+pintarIconoTema();
 render();
-setSync(navigator.onLine ? "pendiente" : "offline", navigator.onLine ? "Conectando…" : "Sin internet · guardado local");
+setSync(navigator.onLine ? "pendiente" : "offline", navigator.onLine ? "Conectando…" : "Sin internet");
 iniciarFirebase();
-
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }

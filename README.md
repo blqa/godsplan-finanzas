@@ -1,42 +1,39 @@
-# Finanzas · God's Plan
+# God's Plan · Finanzas
 
-App web de finanzas personales que te dice **cuánto puedes gastar hoy** sin quedarte en $0 antes de tu próximo pago, y que esconde una parte de tu dinero en una **bóveda oculta** para que no te tiente.
+App web de finanzas personales en **https://cash.godsplan.dev**. Te dice **cuánto puedes gastar hoy** sin quedarte en $0 antes de tu próximo pago, y esconde tu ahorro en una **bóveda oculta**.
 
-- HTML + CSS + JavaScript puro (sin compilar nada).
-- **Firebase Firestore** con caché local persistente: responde al instante, funciona sin internet y sincroniza solo.
-- Diseño oscuro con acentos rojos, optimizado para **iPhone 14 (390×844)** y para **PC** (dashboard de 2–3 columnas).
-- Se puede instalar en el iPhone como app (Compartir → *Agregar a inicio*).
+- HTML + CSS + JavaScript puro (sin compilar). Fuente Plus Jakarta Sans, íconos Phosphor, tema oscuro/claro.
+- **Firebase Firestore** con caché local: responde al instante, funciona sin internet y sincroniza solo.
+- Optimizada para **iPhone 14** (barra flotante con botón **+**) y **PC** (tablero en columnas).
 
----
+## Qué tiene
+
+| Sección | Qué hace |
+|---|---|
+| **Inicio** | Puedes gastar hoy, límite del día, barra de progreso, saldo, disponible real, próximo pago, proyección de mañana, balance e ingresos/gastos del mes, bóveda oculta, resumen de deudas y préstamos, actividad reciente |
+| **+** | Registrar ingreso o gasto (monto, categoría, concepto, fecha). Los gastos pueden marcarse "fuera del límite diario" |
+| **Movimientos** | Historial por día con filtros (todos, ingresos, gastos, bóveda) y resumen de entradas/salidas. Toca uno para editarlo o borrarlo |
+| **Pagos** | Pagos fijos por día del mes, deudas a plazos (burbujas por pago) y préstamos (me deben / debo) |
+| **Ajustes** | Frecuencia de pago (quincenal 15 y fin de mes, quincenal personalizada, mensual o fecha manual), recorrer a día hábil, ahorro forzoso %, límite diario manual, ingreso base (modo horizonte), sincronizar dispositivos, exportar/importar JSON, borrar todo |
 
 ## Cómo calcula
 
 | Concepto | Fórmula |
 |---|---|
-| Ahorro por porcentaje | `ahorroPorcentajeMonto = saldoBase × (porcentajeAhorro / 100)` |
-| Bóveda total | `bovedaTotal = ahorroPorcentajeMonto + ahorroExtraAcumulado` |
-| Disponible real | `saldoDisponible = saldoTotal − bovedaTotal − sumaGastosFijosPendientes` |
-| Días restantes | días entre hoy y `fechaProximoPago` (mínimo 1) |
-| Límite de hoy | `limiteHoy = (saldoDisponible + usadoHoy) / diasRestantes` |
-| Restante de hoy | `restanteHoy = limiteHoy − usadoHoy` |
+| Próximo pago | Siguiente fecha según tu frecuencia; si cae en sábado o domingo se recorre al lunes |
+| Fijos pendientes | Pagos fijos que vencen desde hoy hasta antes del pago y que no has marcado como pagados ese mes |
+| Disponible real | `saldoTotal − bóveda − fijosPendientes` |
+| Días restantes | Días entre hoy y el pago (con "contar hoy": del 1 al 5 = 4 días). Mínimo 1 |
+| Límite de hoy | `(disponible + lo que ya usaste hoy) / díasRestantes` — no baja cada vez que registras un gasto |
+| Puedes gastar hoy | `límiteHoy − gastadoHoy − lo que mandaste hoy a la bóveda` |
+| Modo horizonte | Si faltan ≤ 1 día para el pago: `(disponible + ingresoBase × (1 − %ahorro) − fijos del siguiente ciclo) / (días restantes + días del siguiente ciclo)` |
+| Límite manual | Si lo activas, el límite diario es siempre ese monto |
 
-Detalles importantes:
+- **Bóveda:** al registrar un ingreso se aparta automáticamente el % de ahorro (puedes desmarcarlo). También puedes mandar el sobrante del día o retirar en emergencias. El monto va tapado (`$ •••••`) hasta que tocas el ojo.
+- Si hoy gastas menos, mañana el límite sube; si te pasas, baja.
+- Los pagos de fijos y los gastos marcados "fuera del límite" no cuentan como gastado del día.
 
-- **`saldoBase`** es el saldo con el que empezaste el ciclo (sin contar lo que ya tenías en la bóveda). El porcentaje se calcula sobre esa base para que la bóveda **no se encoja** cada vez que gastas.
-- **Límite de hoy fijo durante el día:** se calcula con lo que tenías al *empezar* el día (`saldoDisponible + usadoHoy`), así no baja cada vez que registras un gasto.
-- **Dinámica diaria:** si hoy gastas menos, mañana el límite sube; si te pasas, baja. La tarjeta principal te muestra la proyección para mañana.
-- **Incluir hoy:** con el interruptor "Contar el día de hoy" activado, del 1 al 5 de dic. cuentan 4 días (1, 2, 3 y 4). Apagado, el reparto empieza mañana (3 días).
-- `usadoHoy = gastadoHoy + lo que mandaste hoy a la bóveda`.
-
-Las fórmulas están en [`js/calc.js`](js/calc.js) y tienen pruebas en [`tests/calc.test.mjs`](tests/calc.test.mjs).
-
-## Cómo se usa
-
-1. **Ajustes → Ciclo de pago:** escribe tu saldo actual y la fecha de tu próximo pago.
-2. **Gastos fijos:** agrega renta, internet, préstamos… Los pendientes se apartan de tu disponible; al marcarlos como pagados se descuentan del saldo.
-3. **Bóveda:** elige 0 %, 10 %, 20 %, 30 % u *Otro*. El monto va tapado (`$ •••••`); toca el ojo para verlo. Al final del día puedes **mandar el sobrante** a la bóveda.
-4. **Registrar gasto:** monto, categoría y nota opcional. Toca ✕ dos veces para borrar un movimiento.
-5. **¿Ya te pagaron?** Ajustes → *Iniciar nuevo ciclo*: guarda el ahorro del ciclo en la bóveda y reinicia los gastos fijos.
+Las fórmulas están en [`js/calc.js`](js/calc.js) y tienen pruebas en [`tests/calc.test.mjs`](tests/calc.test.mjs) (`npm test`).
 
 ## Sincronizar iPhone y PC
 
@@ -86,10 +83,13 @@ cloudflare/worker.js  Worker que sirve cash.godsplan.dev
 
 ```
 espacios/{codigo}
-  saldoTotal, saldoBase, fechaProximoPago, incluirHoy,
-  porcentajeAhorro, ahorroExtraAcumulado, gastosFijos[], configurado
+  version, configurado, saldoTotal, ahorroBoveda, porcentajeAhorro,
+  ciclo {frecuencia, dia1, dia2, diaMensual, fechaManual, ajustarHabil, incluirHoy},
+  limiteManual {activo, monto}, horizonte {activo, ingresoBase},
+  gastosFijos[], deudas[], prestamos[]
 espacios/{codigo}/movimientos/{id}
-  tipo (gasto | boveda | retiro | fijo | ajuste | ciclo), monto, categoria, nota, ts, dia
+  tipo (ingreso | gasto | boveda | retiro | ajuste), monto, categoria, nota, ts, dia,
+  ignorar?, fijoId?, aBoveda?
 ```
 
 > La `apiKey` de Firebase en el código es pública por diseño (identifica el proyecto, no da acceso). La protección real son las reglas de Firestore y lo largo del código privado. Si más adelante quieres login con Google, se puede agregar Firebase Auth.

@@ -8,114 +8,180 @@ export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, Number(n) || 0));
 const suma = (arr, fn) => arr.reduce((acc, x) => acc + (Number(fn(x)) || 0), 0);
 
-/** Fecha local en formato YYYY-MM-DD (no UTC, para que "hoy" sea tu hoy). */
+/** Fecha local en formato YYYY-MM-DD (tu "hoy", no el de UTC). */
 export function hoyISO(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const da = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${da}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-
-function aUTC(iso) {
+const aUTC = (iso) => {
   const [y, m, d] = String(iso).split("-").map(Number);
   return Date.UTC(y, (m || 1) - 1, d || 1);
-}
+};
+const deUTC = (t) => {
+  const x = new Date(t);
+  return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(x.getUTCDate()).padStart(2, "0")}`;
+};
+export const diasEntre = (a, b) => Math.round((aUTC(b) - aUTC(a)) / DIA_MS);
+export const sumarDias = (iso, n) => deUTC(aUTC(iso) + n * DIA_MS);
+const diaSemana = (iso) => new Date(aUTC(iso)).getUTCDay(); // 0 = domingo
+const diasDelMes = (y, m0) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+const fechaDe = (y, m0, d) => deUTC(Date.UTC(y, m0, Math.min(d, diasDelMes(y, m0))));
+export const mesDe = (iso) => String(iso).slice(0, 7); // YYYY-MM
 
-/** Días calendario entre dos fechas YYYY-MM-DD (b - a). */
-export function diasEntre(a, b) {
-  return Math.round((aUTC(b) - aUTC(a)) / DIA_MS);
-}
-
-export function sumarDias(iso, n) {
-  const t = new Date(aUTC(iso) + n * DIA_MS);
-  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`;
+/** Si cae en sábado o domingo, se recorre al lunes. */
+export function diaHabil(iso) {
+  let f = iso;
+  while (diaSemana(f) === 0 || diaSemana(f) === 6) f = sumarDias(f, 1);
+  return f;
 }
 
 /**
- * Días que tu dinero tiene que durar.
- * Ej.: hoy 1 dic, pago 5 dic → con "incluir hoy" cuentan 1, 2, 3 y 4 = 4 días.
- * Sin "incluir hoy" el reparto empieza mañana → 3 días.
- * Nunca menos de 1 (evita dividir entre 0 o entre negativos).
+ * Próximo día de pago (estrictamente después de hoy).
+ * cfg.frecuencia: "quincenal" (15 y último) | "quincenal-custom" (dia1 y dia2) | "mensual" (diaMensual) | "manual" (fechaManual)
  */
-export function calcularDiasRestantes(hoy, fechaProximoPago, incluirHoy = true) {
-  if (!fechaProximoPago) return 1;
-  const diff = diasEntre(hoy, fechaProximoPago);
-  const dias = incluirHoy ? diff : diff - 1;
-  return Math.max(1, dias);
+export function proximoPago(hoy, cfg = {}) {
+  const f = cfg.frecuencia || "quincenal";
+  if (f === "manual") return cfg.fechaManual || "";
+  const [y, m] = hoy.split("-").map(Number);
+  const candidatos = [];
+  for (let k = -1; k <= 2; k++) {
+    const y2 = y + Math.floor((m - 1 + k) / 12);
+    const m0 = (((m - 1 + k) % 12) + 12) % 12;
+    let dias = [];
+    if (f === "quincenal") dias = [15, 31];
+    else if (f === "quincenal-custom") dias = [Number(cfg.dia1) || 15, Number(cfg.dia2) || 30];
+    else if (f === "mensual") dias = [Number(cfg.diaMensual) || 1];
+    for (const d of dias) {
+      const base = fechaDe(y2, m0, d);
+      candidatos.push(cfg.ajustarHabil === false ? base : diaHabil(base));
+    }
+  }
+  return candidatos.sort().find((c) => c > hoy) || "";
+}
+
+/** Días que tu dinero tiene que durar (mínimo 1). Con "incluir hoy": del 1 al 5 = 4 días. */
+export function calcularDiasRestantes(hoy, fechaPago, incluirHoy = true) {
+  if (!fechaPago) return 1;
+  const diff = diasEntre(hoy, fechaPago);
+  return Math.max(1, incluirHoy ? diff : diff - 1);
+}
+
+/** Fecha en que vence un pago fijo (día del mes) en el mes de `iso`. */
+const vencimientoEnMes = (iso, dia) => {
+  const [y, m] = iso.split("-").map(Number);
+  return fechaDe(y, m - 1, Number(dia) || 1);
+};
+
+/**
+ * Pagos fijos que vencen entre `desde` (incluido) y `hasta` (excluido) y que no has pagado.
+ * Un fijo se marca pagado por mes con `pagadoMes: "YYYY-MM"`.
+ */
+export function fijosPendientes(fijos = [], desde, hasta) {
+  if (!hasta || hasta <= desde) return [];
+  const res = [];
+  let mes = mesDe(desde) + "-01";
+  for (let i = 0; i < 4 && mes < hasta; i++) {
+    for (const f of fijos) {
+      if (f.ignorar) continue;
+      const v = vencimientoEnMes(mes, f.dia);
+      if (v >= desde && v < hasta && f.pagadoMes !== mesDe(v)) res.push({ ...f, vence: v });
+    }
+    const [y, m] = mes.split("-").map(Number);
+    mes = fechaDe(y + Math.floor(m / 12), m % 12, 1);
+  }
+  return res;
 }
 
 /**
  * Calcula todo el tablero.
- * @param {object} s  estado del ciclo (documento de Firestore)
- * @param {Array}  movimientos  historial (gastos, bóveda, etc.)
- * @param {string} hoy  YYYY-MM-DD
+ * s: documento del espacio · movs: movimientos · hoy: YYYY-MM-DD
  */
-export function calcular(s, movimientos = [], hoy = hoyISO()) {
-  const saldoTotal = Number(s.saldoTotal) || 0;
+export function calcular(s, movs = [], hoy = hoyISO()) {
+  const saldoTotal = round2(s.saldoTotal);
+  const bovedaTotal = round2(Math.max(0, Number(s.ahorroBoveda) || 0));
   const porcentajeAhorro = clamp(s.porcentajeAhorro, 0, 100);
-  const saldoBase = Math.max(0, Number(s.saldoBase) || 0); // saldo al iniciar el ciclo
-  const ahorroExtraAcumulado = Math.max(0, Number(s.ahorroExtraAcumulado) || 0);
 
-  // Bóveda oculta
-  const ahorroPorcentajeMonto = round2(saldoBase * (porcentajeAhorro / 100));
-  const bovedaTotal = round2(ahorroPorcentajeMonto + ahorroExtraAcumulado);
+  const ciclo = s.ciclo || {};
+  const fechaProximoPago = proximoPago(hoy, ciclo);
+  const diasParaPago = fechaProximoPago ? diasEntre(hoy, fechaProximoPago) : null;
+  const diasRestantes = calcularDiasRestantes(hoy, fechaProximoPago, ciclo.incluirHoy !== false);
 
-  // Gastos fijos que aún no pagas
-  const fijos = Array.isArray(s.gastosFijos) ? s.gastosFijos : [];
-  const sumaGastosFijosPendientes = round2(suma(fijos.filter((f) => !f.pagado), (f) => f.monto));
+  const pendientes = fijosPendientes(s.gastosFijos, hoy, fechaProximoPago);
+  const sumaGastosFijosPendientes = round2(suma(pendientes, (f) => f.monto));
 
-  // Saldo disponible real
+  // Disponible real = saldo − bóveda − fijos que vencen antes del pago
   const saldoDisponible = round2(saldoTotal - bovedaTotal - sumaGastosFijosPendientes);
 
-  // Días restantes
-  const diasRestantes = calcularDiasRestantes(hoy, s.fechaProximoPago, s.incluirHoy !== false);
-  const diasParaPago = s.fechaProximoPago ? diasEntre(hoy, s.fechaProximoPago) : null;
-
-  // Lo que ya usaste hoy (gastos + lo que mandaste a la bóveda hoy)
-  const deHoy = movimientos.filter((m) => m.dia === hoy);
-  const gastadoHoy = round2(suma(deHoy.filter((m) => m.tipo === "gasto"), (m) => m.monto));
+  const deHoy = movs.filter((m) => m.dia === hoy);
+  const gastadoHoy = round2(suma(deHoy.filter((m) => m.tipo === "gasto" && !m.ignorar && !m.fijoId), (m) => m.monto));
   const bovedaHoy = round2(suma(deHoy.filter((m) => m.tipo === "boveda"), (m) => m.monto));
   const usadoHoy = round2(gastadoHoy + bovedaHoy);
 
-  // Límite de hoy: se calcula con el disponible que tenías AL EMPEZAR el día,
-  // así no "baja" cada vez que registras un gasto durante el día.
+  // Límite de hoy: fijo durante el día (se calcula con lo que tenías al empezarlo)
   const disponibleInicioDia = saldoDisponible + usadoHoy;
-  const limiteHoy = round2(disponibleInicioDia / diasRestantes);
+  let modo = "auto";
+  let limiteHoy = round2(disponibleInicioDia / diasRestantes);
+  let fondoHorizonte = null;
+
+  const lim = s.limiteManual || {};
+  const hz = s.horizonte || {};
+  if (lim.activo && Number(lim.monto) > 0) {
+    modo = "manual";
+    limiteHoy = round2(lim.monto);
+  } else if (hz.activo && diasParaPago !== null && diasParaPago <= 1 && Number(hz.ingresoBase) > 0) {
+    // Modo horizonte: ya casi es día de pago; reparte lo que tienes + lo que te va a llegar
+    const siguiente = proximoPago(fechaProximoPago, ciclo) || sumarDias(fechaProximoPago, 15);
+    const diasSiguiente = Math.max(1, diasEntre(fechaProximoPago, siguiente));
+    const fijosSiguiente = suma(fijosPendientes(s.gastosFijos, fechaProximoPago, siguiente), (f) => f.monto);
+    const ingresoLibre = Number(hz.ingresoBase) * (1 - porcentajeAhorro / 100);
+    fondoHorizonte = round2(disponibleInicioDia + ingresoLibre - fijosSiguiente);
+    limiteHoy = round2(fondoHorizonte / (diasRestantes + diasSiguiente));
+    modo = "horizonte";
+  }
   const restanteHoy = round2(limiteHoy - usadoHoy);
 
-  // Proyección: si no gastas nada más hoy, ¿cuánto tendrás por día mañana?
-  const manana = sumarDias(hoy, 1);
+  // Proyección: si no gastas más hoy, ¿cuánto tendrás mañana?
   let limiteManana = null;
-  if (s.fechaProximoPago && diasEntre(manana, s.fechaProximoPago) >= 1) {
-    const diasManana = calcularDiasRestantes(manana, s.fechaProximoPago, true);
-    limiteManana = round2(saldoDisponible / diasManana);
+  const manana = sumarDias(hoy, 1);
+  if (modo === "auto" && fechaProximoPago && diasEntre(manana, fechaProximoPago) >= 1) {
+    const fijosManana = suma(fijosPendientes(s.gastosFijos, manana, fechaProximoPago), (f) => f.monto);
+    const dispManana = saldoTotal - bovedaTotal - fijosManana;
+    limiteManana = round2(dispManana / calcularDiasRestantes(manana, fechaProximoPago, true));
   }
 
-  const progresoGastado = limiteHoy > 0 ? gastadoHoy / limiteHoy : gastadoHoy > 0 ? 1 : 0;
-  const progresoBoveda = limiteHoy > 0 ? bovedaHoy / limiteHoy : 0;
+  // Resúmenes del mes
+  const mes = mesDe(hoy);
+  const delMes = movs.filter((m) => mesDe(m.dia) === mes);
+  const ingresosMes = round2(suma(delMes.filter((m) => m.tipo === "ingreso"), (m) => m.monto));
+  const gastosMes = round2(suma(delMes.filter((m) => m.tipo === "gasto"), (m) => m.monto));
+
+  // Deudas y préstamos
+  const deudas = Array.isArray(s.deudas) ? s.deudas : [];
+  const deudaTotal = round2(
+    suma(deudas, (d) => {
+      const n = Math.max(1, Number(d.plazos) || 1);
+      const pagados = (d.pagos || []).filter(Boolean).length;
+      return Number(d.total) - (Number(d.total) / n) * pagados;
+    })
+  );
+  const prestamos = Array.isArray(s.prestamos) ? s.prestamos : [];
+  const meDeben = round2(suma(prestamos.filter((p) => p.tipo === "meDeben"), (p) => p.monto));
+  const debo = round2(suma(prestamos.filter((p) => p.tipo === "debo"), (p) => p.monto));
+
+  const pg = limiteHoy > 0 ? gastadoHoy / limiteHoy : gastadoHoy > 0 ? 1 : 0;
+  const pb = limiteHoy > 0 ? bovedaHoy / limiteHoy : 0;
 
   return {
-    saldoTotal: round2(saldoTotal),
-    saldoBase,
-    porcentajeAhorro,
-    ahorroPorcentajeMonto,
-    ahorroExtraAcumulado: round2(ahorroExtraAcumulado),
-    bovedaTotal,
-    sumaGastosFijosPendientes,
-    saldoDisponible,
-    diasRestantes,
-    diasParaPago,
-    gastadoHoy,
-    bovedaHoy,
-    usadoHoy,
-    limiteHoy,
-    restanteHoy,
-    limiteManana,
+    saldoTotal, bovedaTotal, porcentajeAhorro,
+    fechaProximoPago, diasParaPago, diasRestantes,
+    pendientes, sumaGastosFijosPendientes, saldoDisponible,
+    gastadoHoy, bovedaHoy, usadoHoy,
+    modo, limiteHoy, restanteHoy, limiteManana, fondoHorizonte,
     sobranteHoy: Math.max(0, restanteHoy),
     excedidoHoy: restanteHoy < 0,
     sinDinero: saldoDisponible < 0,
-    pagoVencido: diasParaPago !== null && diasParaPago <= 0,
-    progresoGastado: clamp(progresoGastado, 0, 1),
-    progresoBoveda: clamp(progresoBoveda, 0, 1 - clamp(progresoGastado, 0, 1)),
+    horizonteDisponible: diasParaPago !== null && diasParaPago <= 1,
+    ingresosMes, gastosMes, deudaTotal, meDeben, debo, prestamoNeto: round2(meDeben - debo),
+    progresoGastado: clamp(pg, 0, 1),
+    progresoBoveda: clamp(pb, 0, 1 - clamp(pg, 0, 1)),
   };
 }
