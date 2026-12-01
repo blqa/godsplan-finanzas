@@ -63,21 +63,9 @@ npm test           # corre las pruebas de las fórmulas
 
 Abre la dirección que te muestre (por ejemplo `http://localhost:3000`). Ojo: abrir `index.html` con doble clic no funciona, necesita un servidor.
 
-### 3. Publicar
+### 3. Publicación (ya está hecha)
 
-**Opción A — GitHub Pages (la más fácil):**
-GitHub → repo → *Settings → Pages → Source: Deploy from a branch → `main` / `(root)`* → Save. En un par de minutos queda en `https://blqa.github.io/godsplan-finanzas/`.
-
-**Opción B — Firebase Hosting:**
-
-```bash
-npm i -g firebase-tools
-firebase login
-firebase use finanzas-a034f
-firebase deploy        # sube la página y las reglas de Firestore
-```
-
-Si quieres un dominio propio (ej. `finanzas.godsplan.dev`), configúralo en el hosting que elijas; como la app no usa login, no hace falta tocar nada más en Firebase.
+La app está publicada en **https://cash.godsplan.dev** con un Worker de Cloudflare (`godsplan-cash`, código en [`cloudflare/worker.js`](cloudflare/worker.js)) que lee los archivos de la rama `main` de este repo. **Cada push a `main` se publica solo** en aproximadamente 1 minuto. No necesitas GitHub Pages.
 
 ## Estructura
 
@@ -91,6 +79,7 @@ sw.js                 Service worker (abre sin internet)
 firestore.rules       Reglas de seguridad de Firestore
 firebase.json         Config de Firebase Hosting / reglas
 tests/                Pruebas de las fórmulas (node --test)
+cloudflare/worker.js  Worker que sirve cash.godsplan.dev
 ```
 
 ### Datos en Firestore
