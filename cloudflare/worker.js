@@ -3,18 +3,20 @@
 // se publica solo (tarda ~1 minuto por la caché).
 const ORIGEN = "https://raw.githubusercontent.com/blqa/godsplan-finanzas/main";
 const TIPOS = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", json: "application/json", webmanifest: "application/manifest+json", svg: "image/svg+xml", png: "image/png", ico: "image/x-icon", txt: "text/plain; charset=utf-8" };
+// "?v=minuto" evita la caché de 5 min de raw.githubusercontent.com: los cambios salen en ~1 min
+const traer = (ruta) => fetch(ORIGEN + ruta + "?v=" + Math.floor(Date.now() / 60000), { cf: { cacheTtl: 60, cacheEverything: true } });
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Método no permitido", { status: 405 });
     let ruta = decodeURIComponent(url.pathname);
     if (ruta.endsWith("/")) ruta += "index.html";
-    if (ruta.includes("..") || /\/(\.|tests\/|README|firebase\.json|firestore\.rules|package\.json)/.test(ruta)) return new Response("No encontrado", { status: 404 });
+    if (ruta.includes("..") || /\/(\.|tests\/|README|firebase\.json|firestore\.rules|package\.json|cloudflare\/)/.test(ruta)) return new Response("No encontrado", { status: 404 });
     let ext = (ruta.split("/").pop().split(".")[1] ? ruta.split(".").pop() : "").toLowerCase();
     if (!ext) { ruta += "/index.html"; ext = "html"; }
-    const res = await fetch(ORIGEN + ruta, { cf: { cacheTtl: 60, cacheEverything: true } });
+    const res = await traer(ruta);
     if (!res.ok) {
-      if (ext === "html") { const idx = await fetch(ORIGEN + "/index.html", { cf: { cacheTtl: 60, cacheEverything: true } }); return new Response(idx.body, { status: 200, headers: cabeceras("html", "/index.html") }); }
+      if (ext === "html") { const idx = await traer("/index.html"); return new Response(idx.body, { status: 200, headers: cabeceras("html", "/index.html") }); }
       return new Response("No encontrado", { status: 404 });
     }
     return new Response(res.body, { status: 200, headers: cabeceras(ext, ruta) });
