@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0B0D" />
+  <meta name="description" content="Presupuesto diario dinámico (safe-to-spend) con bóveda de ahorro oculta." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finanzas" />
+  <title>Finanzas · God's Plan</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Martian+Mono:wght@400;500;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-tab="hoy">
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">GP</span>
+        <div class="brand__text">
+          <span class="brand__name">Finanzas</span>
+          <span class="brand__date" id="fechaHoy">—</span>
+        </div>
+      </div>
+      <div class="sync" id="syncEstado" title="Estado de sincronización">
+        <span class="sync__dot"></span><span class="sync__txt">Cargando…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Columna A: hoy + bóveda -->
+    <div class="col col-a">
+      <section class="card hero" id="hero" data-tab="hoy" aria-labelledby="heroTitulo">
+        <div class="hero__top">
+          <h1 class="eyebrow" id="heroTitulo">Puedes gastar hoy</h1>
+          <span class="pill" id="pillDias">— días</span>
+        </div>
+        <div class="hero__monto mono" id="restanteHoy">$0.00</div>
+        <p class="hero__sub" id="heroSub">Configura tu ciclo para empezar.</p>
+
+        <div class="barra" role="progressbar" aria-label="Uso del límite de hoy" id="barra" aria-valuemin="0" aria-valuemax="100">
+          <span class="barra__gasto" id="barraGasto"></span>
+          <span class="barra__boveda" id="barraBoveda"></span>
+        </div>
+        <div class="barra__leyenda">
+          <span><i class="dot dot--rojo"></i>Gastado <b class="mono" id="gastadoHoy">$0</b></span>
+          <span><i class="dot dot--blanco"></i>A bóveda <b class="mono" id="bovedaHoy">$0</b></span>
+          <span>Límite <b class="mono" id="limiteHoy">$0</b></span>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat__label">Saldo</span>
+            <span class="stat__valor mono" id="saldoTotal">$0</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label" title="Saldo menos bóveda y gastos fijos pendientes">Disponible</span>
+            <span class="stat__valor mono" id="saldoDisponible">$0</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">Pago</span>
+            <span class="stat__valor mono" id="proximoPago">—</span>
+          </div>
+        </div>
+
+        <p class="hero__proyeccion" id="proyeccion" hidden></p>
+        <div class="aviso" id="aviso" hidden></div>
+        <button class="btn btn--primario btn--bloque" id="btnConfigurar" hidden>Configurar mi ciclo</button>
+      </section>
+
+      <section class="card boveda" id="boveda" data-tab="hoy" aria-labelledby="bovedaTitulo">
+        <div class="card__head">
+          <h2 id="bovedaTitulo"><span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 4a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14Z"/></svg>
+          </span>Bóveda oculta</h2>
+          <button class="icon-btn" id="btnOjo" aria-pressed="false" aria-label="Mostrar saldo de la bóveda">
+            <svg class="ojo-abierto" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5c-5 0-9.27 3.11-11 7.5C2.73 16.89 7 20 12 20s9.27-3.11 11-7.5C21.27 8.11 17 5 12 5Zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
+            <svg class="ojo-cerrado" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M2.1 3.51 3.5 2.1l18.4 18.39-1.42 1.42-3.2-3.2A11.8 11.8 0 0 1 12 20C7 20 2.73 16.89 1 12.5a12.5 12.5 0 0 1 4.1-5.2L2.1 3.5ZM12 5c5 0 9.27 3.11 11 7.5a12.4 12.4 0 0 1-3.1 4.6l-3.05-3.05A5 5 0 0 0 10.95 8.1L8.6 5.76A12 12 0 0 1 12 5Zm-5.06 4.15A5 5 0 0 0 13.85 16.06l-1.6-1.6a3 3 0 0 1-3.7-3.7l-1.6-1.6Z"/></svg>
+          </button>
+        </div>
+        <div class="boveda__monto mono" id="bovedaMonto">$ •••••</div>
+        <div class="boveda__detalle" id="bovedaDetalle" hidden>
+          <div><span>Porcentaje del ciclo</span><b class="mono" id="bovedaPct">$0</b></div>
+          <div><span>Extra acumulado (sobrantes)</span><b class="mono" id="bovedaExtra">$0</b></div>
+        </div>
+
+        <div class="campo">
+          <span class="campo__label">Porcentaje de ahorro</span>
+          <div class="chips" id="chipsPct" role="radiogroup" aria-label="Porcentaje de ahorro">
+            <button class="chip" data-pct="0" role="radio">0%</button>
+            <button class="chip" data-pct="10" role="radio">10%</button>
+            <button class="chip" data-pct="20" role="radio">20%</button>
+            <button class="chip" data-pct="30" role="radio">30%</button>
+            <button class="chip" data-pct="custom" role="radio">Otro</button>
+          </div>
+          <form class="fila" id="formPctCustom" hidden>
+            <div class="input input--sufijo"><input type="number" inputmode="decimal" min="0" max="100" step="0.5" id="pctCustom" placeholder="15" aria-label="Porcentaje personalizado" /><span>%</span></div>
+            <button class="btn btn--sec" type="submit">Aplicar</button>
+          </form>
+          <p class="nota" id="pctNota">Se calcula sobre el saldo con el que empezaste el ciclo.</p>
+        </div>
+
+        <div class="acciones">
+          <button class="btn btn--primario" id="btnSobrante">Mandar sobrante de hoy</button>
+          <button class="btn btn--fantasma" id="btnRetirar">Retirar</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Columna B: registro + historial -->
+    <div class="col col-b">
+      <section class="card registro" id="registro" data-tab="hoy" aria-labelledby="registroTitulo">
+        <div class="card__head"><h2 id="registroTitulo">Registrar gasto</h2></div>
+        <form id="formGasto" autocomplete="off">
+          <label class="monto-input">
+            <span class="monto-input__signo mono">$</span>
+            <input class="mono" type="text" inputmode="decimal" id="gastoMonto" placeholder="0.00" aria-label="Monto del gasto" required />
+          </label>
+          <div class="chips chips--scroll" id="chipsCategoria" role="radiogroup" aria-label="Categoría"></div>
+          <div class="input"><input type="text" id="gastoNota" maxlength="80" placeholder="Nota (opcional)" aria-label="Nota opcional" /></div>
+          <button class="btn btn--primario btn--bloque btn--grande" type="submit">Guardar gasto</button>
+        </form>
+        <div class="recientes" id="recientesWrap">
+          <h3 class="mini-titulo">Recientes</h3>
+          <ul class="lista" id="recientes"></ul>
+        </div>
+      </section>
+
+      <section class="card historial" id="historial" data-tab="historial" aria-labelledby="historialTitulo">
+        <div class="card__head">
+          <h2 id="historialTitulo">Movimientos</h2>
+          <div class="chips chips--mini" id="filtros" role="radiogroup" aria-label="Filtro">
+            <button class="chip activo" data-f="todo" role="radio" aria-checked="true">Todo</button>
+            <button class="chip" data-f="gasto" role="radio">Gastos</button>
+            <button class="chip" data-f="boveda" role="radio">Bóveda</button>
+          </div>
+        </div>
+        <div id="historialLista"></div>
+      </section>
+    </div>
+
+    <!-- Columna C: ajustes -->
+    <div class="col col-c">
+      <section class="card" id="ciclo" data-tab="ajustes" aria-labelledby="cicloTitulo">
+        <div class="card__head"><h2 id="cicloTitulo">Ciclo de pago</h2></div>
+        <form id="formCiclo" class="form">
+          <label class="campo">
+            <span class="campo__label">Saldo actual</span>
+            <div class="input input--prefijo"><span class="mono">$</span><input class="mono" type="text" inputmode="decimal" id="cicloSaldo" placeholder="0.00" /></div>
+          </label>
+          <label class="campo">
+            <span class="campo__label">Fecha del próximo pago</span>
+            <div class="input"><input type="date" id="cicloFecha" /></div>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="cicloIncluirHoy" checked />
+            <span class="switch__ui" aria-hidden="true"></span>
+            <span class="switch__txt"><b>Contar el día de hoy</b><small>Actívalo si todavía vas a gastar hoy. Apágalo si ya cerraste el día y quieres repartir desde mañana.</small></span>
+          </label>
+          <p class="nota" id="cicloBase"></p>
+          <button class="btn btn--primario btn--bloque" type="submit">Guardar ciclo</button>
+        </form>
+        <button class="btn btn--sec btn--bloque" id="btnNuevoCiclo">¿Ya te pagaron? Iniciar nuevo ciclo</button>
+      </section>
+
+      <section class="card" id="fijos" data-tab="ajustes" aria-labelledby="fijosTitulo">
+        <div class="card__head">
+          <h2 id="fijosTitulo">Gastos fijos</h2>
+          <span class="pill pill--suave mono" id="fijosPendientes">$0 pendientes</span>
+        </div>
+        <ul class="lista" id="listaFijos"></ul>
+        <form class="fijo-form" id="formFijo" autocomplete="off">
+          <div class="input"><input type="text" id="fijoNombre" maxlength="40" placeholder="Ej. Renta, Internet" aria-label="Nombre del gasto fijo" required /></div>
+          <div class="input input--prefijo"><span class="mono">$</span><input class="mono" type="text" inputmode="decimal" id="fijoMonto" placeholder="0.00" aria-label="Monto del gasto fijo" required /></div>
+          <button class="btn btn--sec" type="submit">Agregar</button>
+        </form>
+        <p class="nota">Los pendientes se apartan de tu disponible. Al marcarlos como pagados se descuentan de tu saldo.</p>
+      </section>
+
+      <section class="card" id="sync" data-tab="ajustes" aria-labelledby="syncTitulo">
+        <div class="card__head"><h2 id="syncTitulo">Sincronizar dispositivos</h2></div>
+        <p class="nota">Tu código privado. Escríbelo en tu otro dispositivo (iPhone ↔ PC) para ver los mismos datos. No lo compartas.</p>
+        <div class="codigo">
+          <code class="mono" id="codigoActual">—</code>
+          <button class="btn btn--sec" id="btnCopiar">Copiar</button>
+        </div>
+        <form class="fila" id="formCodigo" autocomplete="off">
+          <div class="input"><input type="text" id="codigoNuevo" placeholder="Pega aquí tu código" aria-label="Código de sincronización" autocapitalize="off" spellcheck="false" /></div>
+          <button class="btn btn--sec" type="submit">Usar</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button class="tab activo" data-go="hoy"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3L12 3Z"/></svg><span>Hoy</span></button>
+    <button class="tab" data-go="historial"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>Movimientos</span></button>
+    <button class="tab" data-go="ajustes"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.7 7.7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.7 7.7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.7 7.7 0 0 0 1.7 1L11 21h4l.4-2.9a7.7 7.7 0 0 0 1.7-1l2.5 1 2-3.5-2.2-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg><span>Ajustes</span></button>
+  </nav>
+
+  <!-- Hoja/modal reutilizable -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__fondo" data-cerrar></div>
+    <div class="modal__hoja" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+      <div class="modal__asa" aria-hidden="true"></div>
+      <h2 id="modalTitulo">—</h2>
+      <form id="modalForm" autocomplete="off"></form>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "godsplan-finanzas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Presupuesto diario dinámico (safe-to-spend) con bóveda de ahorro oculta. HTML/CSS/JS + Firebase Firestore.",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test tests/calc.test.mjs"
+  }
+}
