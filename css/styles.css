@@ -204,10 +204,11 @@ input[type="date"], input[type="datetime-local"] { color-scheme: light dark; }
 .codigo input { flex: 1; min-width: 0; }
 
 /* ---------- Listas de movimientos ---------- */
-.lista-tx { display: grid; gap: 10px; }
+.lista-tx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.lista-tx > * { min-width: 0; }
 .tx { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); transition: background 0.2s; }
 button.tx:hover { background: var(--bg); }
-.tx__izq { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tx__izq { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .tx__ico { width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
 .tx__ico--verde { background: rgba(22, 163, 74, 0.1); border-color: transparent; color: var(--money); }
 .tx__ico--rojo { background: rgba(220, 38, 38, 0.1); border-color: transparent; color: var(--brand); }
@@ -278,7 +279,7 @@ button.tx:hover { background: var(--bg); }
 .modal__caja { position: relative; width: 100%; max-width: 430px; max-height: 90dvh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 22px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4); animation: zoom 0.2s ease; }
 .modal__cab { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
 .modal__cab h3 { font-size: 16px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
-.cerrar { font-size: 20px; color: var(--muted); }
+.cerrar { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; font-size: 20px; color: var(--muted); }
 .cerrar:hover { color: var(--text); }
 #modalForm { display: grid; gap: 14px; }
 .monto-grande { text-align: center; padding: 14px; border-radius: 18px; background: var(--bg); border: 1px solid var(--border); }
@@ -293,6 +294,15 @@ button.tx:hover { background: var(--bg); }
 .segmento button.activo { background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
 .segmento button.activo[data-v="meDeben"] { color: var(--money); }
 .segmento button.activo[data-v="debo"] { color: var(--brand); }
+.segmento--tipo button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px; font-size: 12px; }
+.segmento--tipo button.activo[data-t="gasto"] { background: var(--brand); color: #fff; }
+.segmento--tipo button.activo[data-t="ingreso"] { background: var(--money); color: #fff; }
+.redondo--alto { width: 48px; height: auto; border-radius: 12px; }
+.buscador { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-bottom: 12px; }
+.buscador__campo { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+.buscador__campo:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
+.buscador__campo input { flex: 1; min-width: 0; min-height: 46px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; font-weight: 600; box-shadow: none !important; }
+.buscador select { min-height: 48px; max-width: 46vw; padding: 0 36px 0 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); font-size: 16px; font-weight: 600; color: var(--text); appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .botones-modal { display: flex; gap: 10px; padding-top: 4px; }
 .botones-modal .btn--rojo, .botones-modal .btn--verde { flex: 1; }
 .btn-borrar { width: 52px; padding: 0; border: 1px solid var(--brand); color: var(--brand); font-size: 18px; }

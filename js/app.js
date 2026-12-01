@@ -95,6 +95,8 @@ let dejarDeEscuchar = null;
 let vista = "inicio";
 let filtro = "todo";
 let ojoAbierto = false;
+let codigoVisible = false;
+const RE_CODIGO = /^gp-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/;
 let ultimoDia = hoyISO();
 let migrado = false;
 cargarCache();
@@ -145,6 +147,25 @@ function confirmar(ops) {
   guardarCache();
   render();
   enviar(ops);
+  revisarAvisoCodigo();
+}
+
+/** Una sola vez, después de 3 movimientos: recordar guardar el código de recuperación. */
+function revisarAvisoCodigo() {
+  try {
+    if (localStorage.getItem("gpf.avisoCodigo") || movimientos.length < 3) return;
+    localStorage.setItem("gpf.avisoCodigo", "1");
+  } catch { return; }
+  setTimeout(() => {
+    if (!$("#modal").hidden) return;
+    abrirModal(
+      "Guarda tu código",
+      `<p class="ayuda">Tus datos viven en la nube con este código. Si Safari borra los datos de la página o cambias de iPhone, lo vas a necesitar para recuperarlos. Guárdalo en tus notas o en un lugar seguro (no lo compartas).</p>
+       <div class="codigo"><code class="num">${esc(codigo)}</code></div>
+       <div class="botones-modal"><button type="submit" class="btn btn--rojo"><i class="ph-bold ph-copy"></i> Copiar código</button></div>`,
+      () => { navigator.clipboard?.writeText(codigo).then(() => toast("Código copiado"), () => toast("Cópialo a mano", { error: true })); return true; }
+    );
+  }, 3500);
 }
 function enviar(ops) {
   if (!fb) return;
@@ -241,7 +262,8 @@ let calc = null;
 function render() {
   calc = calcular(estado, movimientos, hoyISO());
   $("#fechaHoy").textContent = mayus(fMesAnio.format(new Date()));
-  $("#codigoActual").textContent = codigo;
+  $("#codigoActual").textContent = codigoVisible ? codigo : codigo.replace(/^gp-(\w{4})-(\w{4})/, "gp-••••-••••");
+  $("#btnVerCodigo").innerHTML = `<i class="ph-bold ${codigoVisible ? "ph-eye-slash" : "ph-eye"}"></i>`;
   renderInicio(calc);
   if (vista === "historial") renderHistorial();
   if (vista === "pagos") renderPagos(calc);
@@ -293,6 +315,7 @@ function renderInicio(c) {
   } else proy.hidden = true;
 
   $("#horizonte").hidden = !(conf && c.horizonteDisponible && c.modo !== "manual");
+  $("#horizonteTxt").textContent = `Proyección ${palabraCiclo()} siguiente`;
   const bh = $("#btnHorizonte");
   bh.textContent = estado.horizonte.activo ? "Desactivar" : "Activar";
   bh.classList.toggle("activo", !!estado.horizonte.activo);
@@ -348,7 +371,7 @@ function infoTx(m) {
       return { ico: "ph-scales", cls: "", titulo: m.nota || "Ajuste de saldo", sub: `Ajuste · ${hora}`, monto: `${m.monto >= 0 ? "+" : "−"}${fmt(Math.abs(m.monto))}`, mcls: m.monto >= 0 ? "verde" : "" };
     default: {
       const cat = CAT_GASTO.find((c) => c.id === m.categoria) || (m.tipo === "fijo" ? CAT_GASTO[4] : CAT_GASTO.at(-1));
-      const extra = m.fijoId || m.tipo === "fijo" ? " · Pago fijo" : m.ignorar ? " · Fuera del diario" : "";
+      const extra = m.fijoId || m.tipo === "fijo" ? " · Pago fijo" : m.deudaId ? " · Plazo de deuda" : m.ignorar ? " · Fuera del diario" : "";
       return { ico: cat.i, cls: "", titulo: m.nota || m.categoria || "Gasto", sub: `${m.categoria || "Gasto"} · ${hora}${extra}`, monto: `−${fmt(m.monto)}`, mcls: "" };
     }
   }
@@ -362,9 +385,21 @@ function htmlTx(m) {
   </button>`;
 }
 
+let busqueda = "";
+let mesFiltro = "";
+const sinAcentos = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function renderHistorial() {
+  // Meses disponibles para el filtro
+  const sel = $("#histMes");
+  const meses = [...new Set(movimientos.map((m) => mesDe(m.dia)))].sort().reverse();
+  const opciones = `<option value="">Todos los meses</option>` + meses.map((ms) => `<option value="${ms}">${mayus(new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(fechaLocal(ms + "-01")))}</option>`).join("");
+  if (sel.dataset.opts !== opciones) { sel.innerHTML = opciones; sel.dataset.opts = opciones; }
+  sel.value = meses.includes(mesFiltro) ? mesFiltro : "";
+  const q = sinAcentos(busqueda.trim());
   const lista = movimientos.filter((m) =>
-    filtro === "todo" ? true : filtro === "ingreso" ? m.tipo === "ingreso" : filtro === "gasto" ? m.tipo === "gasto" || m.tipo === "fijo" : m.tipo === "boveda" || m.tipo === "retiro"
+    (filtro === "todo" ? true : filtro === "ingreso" ? m.tipo === "ingreso" : filtro === "gasto" ? m.tipo === "gasto" || m.tipo === "fijo" : m.tipo === "boveda" || m.tipo === "retiro") &&
+    (!mesFiltro || mesDe(m.dia) === mesFiltro) &&
+    (!q || sinAcentos(`${m.nota} ${m.categoria} ${m.monto}`).includes(q))
   );
   const entradas = lista.filter((m) => m.tipo === "ingreso").reduce((a, m) => a + m.monto, 0);
   const salidas = lista.filter((m) => m.tipo === "gasto" || m.tipo === "fijo").reduce((a, m) => a + m.monto, 0);
@@ -396,7 +431,7 @@ function renderPagos(c) {
   $("#listaFijos").innerHTML = fijos.length
     ? fijos
         .map((f) => {
-          const pagado = f.pagadoMes === mesActual;
+          const pagado = !!f.pagadoMes && f.pagadoMes >= mesActual;
           return `<div class="tx ${pagado ? "tx--pagado" : ""}">
           <button class="tx__izq" data-editar-fijo="${esc(f.id)}" style="flex:1;text-align:left">
             <span class="tx__ico ${pend.has(f.id) ? "tx__ico--rojo" : ""}"><i class="ph-fill ph-calendar-blank"></i></span>
@@ -449,6 +484,9 @@ function renderPagos(c) {
     : `<p class="vacio">Sin préstamos activos</p>`;
 }
 
+function palabraCiclo(frec = estado.ciclo.frecuencia) {
+  return frec === "mensual" ? "mes" : frec === "manual" ? "ciclo" : "quincena";
+}
 function renderAjustes() {
   const form = $("#formAjustes");
   if (form.contains(document.activeElement)) return;
@@ -489,6 +527,8 @@ function mostrarCamposAjustes() {
   const man = $("#setManual").checked;
   $("#boxLimiteManual").hidden = !man;
   $("#ayudaManual").hidden = !man;
+  const pc = palabraCiclo(f);
+  $("#lblIngresoBase").textContent = `Ingreso base por ${pc === "ciclo" ? "pago" : pc} (modo horizonte)`;
   const prox = proximoPago(hoyISO(), leerCicloForm());
   $("#setProximo").innerHTML = prox ? `Tu próximo pago: <b>${mayus(fLarga.format(fechaLocal(prox)))}</b>` : "Elige la fecha de tu próximo pago.";
 }
@@ -502,14 +542,7 @@ function irA(v) {
   window.scrollTo({ top: 0 });
   render();
 }
-function abrirMenuMas() {
-  $("#menuMas").hidden = false;
-  $("#btnMas").classList.add("abierto");
-}
-function cerrarMenuMas() {
-  $("#menuMas").hidden = true;
-  $("#btnMas").classList.remove("abierto");
-}
+function cerrarMenuMas() {}
 
 // ---------- Modal genérico ----------
 let alEnviar = null;
@@ -539,17 +572,22 @@ function modalTx(tipo, mov = null, extra = {}) {
   let cat = mov?.categoria || extra.categoria || cats[0].id;
   const pct = Number(estado.porcentajeAhorro) || 0;
   const fecha = mov ? localDateTime(new Date(mov.ts)) : localDateTime();
+  const switchTipo = !mov && !extra.fijoId && !extra.deudaId
+    ? `<div class="segmento segmento--tipo" id="mTipo"><button type="button" data-t="gasto" class="${tipo === "gasto" ? "activo" : ""}"><i class="ph-bold ph-minus"></i> Gasto</button><button type="button" data-t="ingreso" class="${tipo === "ingreso" ? "activo" : ""}"><i class="ph-bold ph-plus"></i> Ingreso</button></div>`
+    : "";
   const html = `
+    ${switchTipo}
     ${campoMontoGrande(mov ? mov.monto : extra.monto ?? "")}
     <div><p class="campo" style="text-align:center"><span>Categoría</span></p><div class="chips" id="mChips">${cats
       .map((c) => `<button type="button" class="chip ${c.id === cat ? "activo" : ""}" data-cat="${esc(c.id)}"><i class="ph-fill ${c.i}"></i> ${esc(c.id)}</button>`)
       .join("")}</div></div>
     <input type="text" id="mNota" maxlength="80" placeholder="Concepto / descripción" value="${esc(mov?.nota || extra.nota || "")}" />
     <input type="datetime-local" id="mFecha" value="${fecha}" aria-label="Fecha y hora" />
-    ${tipo === "gasto" && !extra.fijoId && !mov?.fijoId ? `<label class="check"><input type="checkbox" id="mIgnorar" ${mov?.ignorar ? "checked" : ""} /><span>No contar en el límite diario (gasto extraordinario)</span></label>` : ""}
+    ${extra.deudaId ? `<p class="ayuda">Se descuenta de tu saldo sin contar en el límite de hoy.</p>` : ""}
+    ${tipo === "gasto" && !extra.fijoId && !extra.deudaId && !mov?.fijoId ? `<label class="check"><input type="checkbox" id="mIgnorar" ${mov?.ignorar ? "checked" : ""} /><span>No contar en el límite diario (gasto extraordinario)</span></label>` : ""}
     ${tipo === "ingreso" && !mov && pct > 0 ? `<label class="check"><input type="checkbox" id="mApartar" checked /><span><i class="ph-fill ph-lock-key rojo"></i> Apartar ${pct}% a la bóveda</span></label>` : ""}
     ${botonesModal(!!mov, "Guardar", tipo === "ingreso" ? "verde" : "rojo")}`;
-  abrirModal(mov ? `Editar ${tipo}` : tipo === "ingreso" ? "Nuevo ingreso" : extra.fijoId ? "Pagar fijo" : "Nuevo gasto", html, () => {
+  abrirModal(mov ? `Editar ${tipo}` : tipo === "ingreso" ? "Nuevo ingreso" : extra.fijoId ? "Pagar fijo" : extra.deudaId ? "Pagar plazo" : "Nuevo gasto", html, () => {
     const monto = parseMonto($("#mMonto").value);
     if (!(monto > 0)) return toast("Escribe un monto mayor a 0", { error: true });
     const fechaTxt = $("#mFecha").value || localDateTime();
@@ -559,7 +597,15 @@ function modalTx(tipo, mov = null, extra = {}) {
     if (mov) {
       const nuevo = { ...mov, ...datos, ignorar: !!datos.ignorar };
       const diff = round2(monto - mov.monto);
-      confirmar({ estado: diff ? { saldoTotal: { inc: tipo === "ingreso" ? diff : -diff } } : undefined, agregar: [nuevo] });
+      const cambios = {};
+      if (diff) cambios.saldoTotal = { inc: tipo === "ingreso" ? diff : -diff };
+      if (tipo === "ingreso" && Number(mov.aBoveda) > 0) {
+        // Si cambias el monto del ingreso, lo apartado a la bóveda se ajusta en la misma proporción
+        nuevo.aBoveda = round2((mov.aBoveda * monto) / mov.monto);
+        const dB = round2(nuevo.aBoveda - mov.aBoveda);
+        if (dB) cambios.ahorroBoveda = { inc: dB };
+      }
+      confirmar({ estado: Object.keys(cambios).length ? cambios : undefined, agregar: [nuevo] });
       toast("Movimiento actualizado");
     } else if (tipo === "ingreso") {
       const aBoveda = $("#mApartar")?.checked ? round2((monto * pct) / 100) : 0;
@@ -569,6 +615,7 @@ function modalTx(tipo, mov = null, extra = {}) {
     } else {
       const m = nuevoMov({ ...datos, fijoId: extra.fijoId || undefined });
       if (!m.fijoId) delete m.fijoId;
+      if (extra.deudaId) { m.deudaId = extra.deudaId; m.ignorar = true; }
       const cambios = { saldoTotal: { inc: -monto } };
       if (extra.fijoId) {
         const mesPago = extra.mesPago || mesDe(hoyISO());
@@ -578,6 +625,14 @@ function modalTx(tipo, mov = null, extra = {}) {
       toast(`Gasto de ${fmt(monto)} guardado`, { accion: "Deshacer", fn: () => borrarMov(m.id, true) });
     }
     return true;
+  });
+  $("#mTipo")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-t]");
+    if (!b || b.dataset.t === tipo) return;
+    const montoActual = $("#mMonto").value;
+    const nota = $("#mNota").value;
+    modalTx(b.dataset.t, null, { ...extra, monto: montoActual, nota });
+    $("#mMonto").focus();
   });
   $("#mChips").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]");
@@ -729,7 +784,14 @@ function modalDeuda(d = null) {
   alBorrar = d ? () => { confirmar({ estado: { deudas: estado.deudas.filter((x) => x.id !== d.id) } }); toast("Deuda eliminada"); } : null;
 }
 function togglePlazo(id, i) {
-  confirmar({ estado: { deudas: estado.deudas.map((d) => (d.id === id ? { ...d, pagos: Array.from({ length: d.plazos }, (_, k) => (k === i ? !d.pagos?.[k] : !!d.pagos?.[k])) } : d)) } });
+  const d = estado.deudas.find((x) => x.id === id);
+  if (!d) return;
+  const marcar = !d.pagos?.[i];
+  confirmar({ estado: { deudas: estado.deudas.map((x) => (x.id === id ? { ...x, pagos: Array.from({ length: x.plazos }, (_, k) => (k === i ? marcar : !!x.pagos?.[k])) } : x)) } });
+  if (marcar) {
+    const cuota = round2(d.total / Math.max(1, d.plazos));
+    toast(`Plazo ${i + 1} marcado`, { accion: `Descontar ${fmt(cuota)}`, fn: () => modalTx("gasto", null, { deudaId: d.id, monto: cuota, nota: `${d.titulo} · plazo ${i + 1}`, categoria: "Otro" }) });
+  }
 }
 
 // --- Préstamos ---
@@ -777,10 +839,25 @@ function reemplazarTodo(nuevoEstado, nuevosMovs) {
   guardarCache();
   render();
   if (!fb) return;
-  // Firestore permite 500 operaciones por lote
-  fb.aplicar(codigo, { estado: { ...estado } }).promesa.catch(manejarError);
-  for (let i = 0; i < viejos.length; i += 450) fb.aplicar(codigo, { borrar: viejos.slice(i, i + 450) }).promesa.catch(manejarError);
-  for (let i = 0; i < movimientos.length; i += 450) fb.aplicar(codigo, { agregar: movimientos.slice(i, i + 450) }).promesa.catch(manejarError);
+  // Pausamos la escucha y mandamos los lotes uno por uno (Firestore permite 500 operaciones por lote)
+  dejarDeEscuchar?.();
+  dejarDeEscuchar = null;
+  const lotes = [{ estado: { ...estado } }];
+  for (let i = 0; i < viejos.length; i += 450) lotes.push({ borrar: viejos.slice(i, i + 450) });
+  for (let i = 0; i < movimientos.length; i += 450) lotes.push({ agregar: movimientos.slice(i, i + 450) });
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+  setSync("pendiente", "Guardando…");
+  (async () => {
+    for (const lote of lotes) {
+      try {
+        // sin internet el commit no termina: esperamos máximo 8 s por lote (la caché local ya lo tiene)
+        await Promise.race([fb.aplicar(codigo, lote).promesa, esperar(8000)]);
+      } catch (e) {
+        manejarError(e);
+      }
+    }
+    escuchar();
+  })();
 }
 function importar(archivo) {
   const r = new FileReader();
@@ -862,8 +939,7 @@ function montar() {
     if (ep) return modalPrestamo(estado.prestamos.find((x) => x.id === ep.dataset.editarPrestamo));
   });
 
-  $("#btnMas").addEventListener("click", () => ($("#menuMas").hidden ? abrirMenuMas() : cerrarMenuMas()));
-  $("#menuMas").addEventListener("click", (e) => { if (e.target === e.currentTarget) cerrarMenuMas(); });
+  $("#btnMas").addEventListener("click", () => modalTx("gasto"));
 
   $("#btnTema").addEventListener("click", () => {
     const oscuro = document.documentElement.classList.toggle("dark");
@@ -898,6 +974,8 @@ function montar() {
     renderHistorial();
   });
 
+  $("#histBuscar").addEventListener("input", (e) => { busqueda = e.target.value; renderHistorial(); });
+  $("#histMes").addEventListener("change", (e) => { mesFiltro = e.target.value; renderHistorial(); });
   $("#btnNuevoFijo").addEventListener("click", () => modalFijo());
   $("#btnNuevaDeuda").addEventListener("click", () => modalDeuda());
   $("#btnNuevoPrestamo").addEventListener("click", () => modalPrestamo());
@@ -930,7 +1008,7 @@ function montar() {
   $("#formCodigo").addEventListener("submit", (e) => {
     e.preventDefault();
     const n = $("#codigoNuevo").value.trim().toLowerCase();
-    if (!/^[a-z0-9-]{12,40}$/.test(n)) return toast("Ese código no es válido", { error: true });
+    if (!RE_CODIGO.test(n)) return toast("Ese código no es válido (formato gp-xxxx-xxxx-xxxx)", { error: true });
     if (n === codigo) return toast("Ya estás usando ese código");
     codigo = n;
     localStorage.setItem(LS_CODIGO, codigo);
@@ -940,6 +1018,7 @@ function montar() {
     escuchar();
     toast("Listo: ahora ves los datos de ese código");
   });
+  $("#btnVerCodigo").addEventListener("click", () => { codigoVisible = !codigoVisible; render(); });
   $("#btnExportar").addEventListener("click", exportar);
   $("#btnImportar").addEventListener("click", () => $("#archivoImportar").click());
   $("#archivoImportar").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ""; });
@@ -966,7 +1045,6 @@ function montar() {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!$("#modal").hidden) cerrarModal();
-    else cerrarMenuMas();
   });
 
   const revisarDia = () => { if (hoyISO() !== ultimoDia) { ultimoDia = hoyISO(); render(); } };

@@ -109,3 +109,22 @@ test("deudas, préstamos y resumen del mes", () => {
   assert.equal(c.ingresosMes, 6500);
   assert.equal(c.gastosMes, 55);
 });
+
+test("retirar el mismo día no infla el límite (bug A)", () => {
+  const movs = [{ tipo: "boveda", monto: 200, dia: HOY }, { tipo: "retiro", monto: 200, dia: HOY }];
+  const c = calcular(base, movs, HOY); // la bóveda queda igual que al inicio
+  assert.equal(c.bovedaHoy, 0);
+  assert.equal(c.limiteHoy, 900);
+  assert.equal(c.restanteHoy, 900);
+});
+
+test("fijo pagado por adelantado ya no se aparta (bug C)", () => {
+  const f = [{ id: "r", monto: 3000, dia: 1, pagadoMes: "2027-01" }];
+  assert.equal(fijosPendientes(f, "2026-12-28", "2027-01-15").length, 0);
+});
+
+test("proyección de mañana respeta 'contar hoy' (bug D)", () => {
+  const c = calcular({ ...base, ciclo: { ...base.ciclo, incluirHoy: false } }, [], HOY);
+  assert.equal(c.diasRestantes, 3);
+  assert.equal(c.limiteManana, 1800); // 3600 / 2 (del 3 al 4)
+});

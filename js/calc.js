@@ -83,7 +83,8 @@ export function fijosPendientes(fijos = [], desde, hasta) {
     for (const f of fijos) {
       if (f.ignorar) continue;
       const v = vencimientoEnMes(mes, f.dia);
-      if (v >= desde && v < hasta && f.pagadoMes !== mesDe(v)) res.push({ ...f, vence: v });
+      const pagado = f.pagadoMes && f.pagadoMes >= mesDe(v); // pagar un mes adelantado cubre los anteriores
+      if (v >= desde && v < hasta && !pagado) res.push({ ...f, vence: v });
     }
     const [y, m] = mes.split("-").map(Number);
     mes = fechaDe(y + Math.floor(m / 12), m % 12, 1);
@@ -113,7 +114,8 @@ export function calcular(s, movs = [], hoy = hoyISO()) {
 
   const deHoy = movs.filter((m) => m.dia === hoy);
   const gastadoHoy = round2(suma(deHoy.filter((m) => m.tipo === "gasto" && !m.ignorar && !m.fijoId), (m) => m.monto));
-  const bovedaHoy = round2(suma(deHoy.filter((m) => m.tipo === "boveda"), (m) => m.monto));
+  // Neto de hoy: lo que mandaste a la bóveda menos lo que retiraste hoy (sin bajar de 0)
+  const bovedaHoy = round2(Math.max(0, suma(deHoy.filter((m) => m.tipo === "boveda"), (m) => m.monto) - suma(deHoy.filter((m) => m.tipo === "retiro"), (m) => m.monto)));
   const usadoHoy = round2(gastadoHoy + bovedaHoy);
 
   // Límite de hoy: fijo durante el día (se calcula con lo que tenías al empezarlo)
@@ -145,7 +147,7 @@ export function calcular(s, movs = [], hoy = hoyISO()) {
   if (modo === "auto" && fechaProximoPago && diasEntre(manana, fechaProximoPago) >= 1) {
     const fijosManana = suma(fijosPendientes(s.gastosFijos, manana, fechaProximoPago), (f) => f.monto);
     const dispManana = saldoTotal - bovedaTotal - fijosManana;
-    limiteManana = round2(dispManana / calcularDiasRestantes(manana, fechaProximoPago, true));
+    limiteManana = round2(dispManana / calcularDiasRestantes(manana, fechaProximoPago, ciclo.incluirHoy !== false));
   }
 
   // Resúmenes del mes

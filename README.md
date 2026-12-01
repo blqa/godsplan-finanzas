@@ -11,9 +11,9 @@ App web de finanzas personales en **https://cash.godsplan.dev**. Te dice **cuán
 | Sección | Qué hace |
 |---|---|
 | **Inicio** | Puedes gastar hoy, límite del día, barra de progreso, saldo, disponible real, próximo pago, proyección de mañana, balance e ingresos/gastos del mes, bóveda oculta, resumen de deudas y préstamos, actividad reciente |
-| **+** | Registrar ingreso o gasto (monto, categoría, concepto, fecha). Los gastos pueden marcarse "fuera del límite diario" |
-| **Movimientos** | Historial por día con filtros (todos, ingresos, gastos, bóveda) y resumen de entradas/salidas. Toca uno para editarlo o borrarlo |
-| **Pagos** | Pagos fijos por día del mes, deudas a plazos (burbujas por pago) y préstamos (me deben / debo) |
+| **+** | Abre directo un gasto (con switch Gasto / Ingreso arriba): monto, categoría, concepto, fecha. Los gastos pueden marcarse "fuera del límite diario" |
+| **Movimientos** | Historial por día con buscador, filtro por mes y por tipo (todos, ingresos, gastos, bóveda) y resumen de entradas/salidas. Toca uno para editarlo o borrarlo |
+| **Pagos** | Pagos fijos por día del mes, deudas a plazos (burbujas por pago; al marcar una te ofrece descontar la cuota de tu saldo) y préstamos (me deben / debo) |
 | **Ajustes** | Frecuencia de pago (quincenal 15 y fin de mes, quincenal personalizada, mensual o fecha manual), recorrer a día hábil, ahorro forzoso %, límite diario manual, ingreso base (modo horizonte), sincronizar dispositivos, exportar/importar JSON, borrar todo |
 
 ## Cómo calcula
@@ -37,7 +37,7 @@ Las fórmulas están en [`js/calc.js`](js/calc.js) y tienen pruebas en [`tests/c
 
 ## Sincronizar iPhone y PC
 
-La app no pide cuenta. Cada dispositivo crea un **código privado** (ej. `gp-abcd-efgh-jkmn`). Para ver los mismos datos en otro dispositivo: copia el código en *Ajustes → Sincronizar dispositivos* y pégalo en el otro. **No lo compartas**: quien lo tenga puede ver y editar tus datos.
+La app no pide cuenta. Cada dispositivo crea un **código privado** con formato `gp-xxxx-xxxx-xxxx` (en Ajustes se muestra tapado; toca el ojo para verlo). Después de tus primeros movimientos, la app te recuerda una vez guardarlo. Para ver los mismos datos en otro dispositivo: copia el código en *Ajustes → Sincronizar dispositivos* y pégalo en el otro. **No lo compartas**: quien lo tenga puede ver y editar tus datos.
 
 ---
 
@@ -49,7 +49,7 @@ La app no pide cuenta. Cada dispositivo crea un **código privado** (ej. `gp-abc
 2. *Compilación → Firestore Database → Crear base de datos* (modo producción, región `nam5` o la más cercana).
 3. Pestaña **Reglas** → pega el contenido de [`firestore.rules`](firestore.rules) → **Publicar**.
 
-Sin el paso 3, la app mostrará "Firestore rechazó el acceso".
+Sin el paso 3, la app mostrará "Firestore rechazó el acceso". **Si ya las habías publicado antes, vuelve a pegarlas**: ahora solo aceptan códigos con el formato `gp-xxxx-xxxx-xxxx`.
 
 ### 2. Probar en tu computadora
 

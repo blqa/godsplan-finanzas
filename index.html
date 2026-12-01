@@ -73,7 +73,7 @@
 
           <p class="proyeccion" id="proyeccion" hidden></p>
           <div class="horizonte" id="horizonte" hidden>
-            <span><i class="ph-fill ph-binoculars"></i> Proyección siguiente quincena</span>
+            <span><i class="ph-fill ph-binoculars"></i> <span id="horizonteTxt">Proyección quincena siguiente</span></span>
             <button class="btn-mini" id="btnHorizonte">Activar</button>
           </div>
           <div class="aviso" id="aviso" hidden></div>
@@ -155,6 +155,10 @@
           <div><span class="mini-lbl">Salidas</span><b class="num rojo grande" id="histSalidas">$0.00</b></div>
         </div>
       </article>
+      <div class="buscador">
+        <label class="buscador__campo"><i class="ph-bold ph-magnifying-glass"></i><input type="search" id="histBuscar" placeholder="Buscar…" aria-label="Buscar movimientos" /></label>
+        <select id="histMes" aria-label="Filtrar por mes"><option value="">Todos los meses</option></select>
+      </div>
       <div class="pills" id="filtros">
         <button class="pill activo" data-f="todo">Todos</button>
         <button class="pill" data-f="ingreso">Ingresos</button>
@@ -239,7 +243,7 @@
           <div class="campo-dinero chico" id="boxLimiteManual" hidden><span>$</span><input class="num" type="text" inputmode="decimal" id="setManualMonto" placeholder="500" aria-label="Límite diario manual" /></div>
           <p class="ayuda" id="ayudaManual" hidden>La app deja de calcular el límite con tu saldo y usa siempre este monto.</p>
 
-          <label class="campo"><span>Ingreso base por quincena (modo horizonte)</span>
+          <label class="campo"><span id="lblIngresoBase">Ingreso base por quincena (modo horizonte)</span>
             <div class="campo-dinero chico"><span>$</span><input class="num" type="text" inputmode="decimal" id="setIngresoBase" placeholder="Ej. 6500" /></div>
           </label>
 
@@ -250,7 +254,7 @@
           <article class="card pila">
             <h3 class="titulo-card"><i class="ph-bold ph-devices rojo"></i> Sincronizar iPhone y PC</h3>
             <p class="ayuda">Tu código privado. Pégalo en tu otro dispositivo para ver los mismos datos. No lo compartas.</p>
-            <div class="codigo"><code class="num" id="codigoActual">—</code><button class="btn btn--borde" type="button" id="btnCopiar">Copiar</button></div>
+            <div class="codigo"><code class="num" id="codigoActual">—</code><button class="redondo redondo--alto" type="button" id="btnVerCodigo" aria-label="Mostrar u ocultar código"><i class="ph-bold ph-eye"></i></button><button class="btn btn--borde" type="button" id="btnCopiar">Copiar</button></div>
             <form class="codigo" id="formCodigo" autocomplete="off">
               <input type="text" id="codigoNuevo" placeholder="Pega aquí tu código" autocapitalize="off" spellcheck="false" aria-label="Código de sincronización" />
               <button class="btn btn--borde" type="submit">Usar</button>
@@ -277,18 +281,10 @@
   <nav class="nav" aria-label="Secciones">
     <button class="nav__btn activo" data-ir="inicio" aria-label="Inicio"><i class="ph-fill ph-squares-four"></i></button>
     <button class="nav__btn" data-ir="historial" aria-label="Movimientos"><i class="ph-fill ph-list-dashes"></i></button>
-    <div class="nav__centro"><button class="nav__mas" id="btnMas" aria-label="Registrar"><i class="ph-bold ph-plus"></i></button></div>
+    <div class="nav__centro"><button class="nav__mas" id="btnMas" aria-label="Registrar gasto o ingreso"><i class="ph-bold ph-plus"></i></button></div>
     <button class="nav__btn" data-ir="pagos" aria-label="Pagos y deudas"><i class="ph-fill ph-receipt"></i></button>
     <button class="nav__btn" data-ir="ajustes" aria-label="Ajustes"><i class="ph-fill ph-gear"></i></button>
   </nav>
-
-  <!-- Menú del + -->
-  <div class="menu-mas" id="menuMas" hidden>
-    <div class="menu-mas__in">
-      <button class="opcion opcion--verde" data-nuevo="ingreso"><span>Registrar ingreso</span><i class="ph-bold ph-arrow-down-left"></i></button>
-      <button class="opcion opcion--rojo" data-nuevo="gasto"><span>Registrar gasto</span><i class="ph-bold ph-minus"></i></button>
-    </div>
-  </div>
 
   <!-- Modal genérico -->
   <div class="modal" id="modal" hidden>
