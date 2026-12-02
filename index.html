@@ -26,6 +26,20 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body data-vista="inicio">
+  <!-- Entrar / crear cuenta -->
+  <div class="auth" id="auth" hidden>
+    <form class="auth__caja" id="formAuth">
+      <div class="auth__logo"><img src="icons/icon.svg" alt="" width="56" height="56" /></div>
+      <h1 class="auth__titulo" id="authTitulo">Entrar</h1>
+      <p class="ayuda" id="authAyuda">Escribe tu usuario y tu contraseña.</p>
+      <label class="campo"><span>Usuario</span><input type="text" id="authUsuario" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="luis" /></label>
+      <label class="campo"><span>Contraseña</span><input type="password" id="authPass" autocomplete="current-password" placeholder="Mínimo 6 caracteres" /></label>
+      <label class="campo" id="authPass2Campo" hidden><span>Repite la contraseña</span><input type="password" id="authPass2" autocomplete="new-password" /></label>
+      <button class="btn btn--rojo btn--bloque" type="submit" id="authEnviar">Entrar</button>
+      <button class="btn btn--borde btn--bloque" type="button" id="authCambiar">No tengo cuenta, crear una</button>
+    </form>
+  </div>
+
   <!-- HEADER -->
   <header class="topbar">
     <div class="topbar__in">
@@ -251,6 +265,12 @@
         </form>
 
         <div class="pila">
+          <article class="card pila">
+            <h3 class="titulo-card"><i class="ph-bold ph-user-circle rojo"></i> Mi cuenta</h3>
+            <p class="ayuda">Entraste como <b id="cuentaUsuario">—</b>. Con tu usuario y contraseña ves tus datos en cualquier dispositivo.</p>
+            <button class="btn btn--borde btn--bloque" id="btnSalir" type="button"><i class="ph-bold ph-sign-out"></i> Cerrar sesión</button>
+          </article>
+
           <article class="card pila">
             <h3 class="titulo-card"><i class="ph-bold ph-devices rojo"></i> Sincronizar iPhone y PC</h3>
             <p class="ayuda">Tu código privado. Pégalo en tu otro dispositivo para ver los mismos datos. No lo compartas.</p>

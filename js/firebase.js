@@ -16,7 +16,15 @@ import {
   writeBatch,
   increment,
   setDoc,
+  getDoc,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyApaGhPXG07hhetDxqmglXe2RUGXH0_rV4",
@@ -101,4 +109,32 @@ export function nuevoId(codigo) {
 
 export function crearEspacio(codigo, datos) {
   return setDoc(espacioRef(codigo), datos, { merge: true });
+}
+
+// =============================================================
+//  Cuentas: usuario + contraseña
+//  El usuario escribe solo "luis"; por detrás se guarda como luis@godsplan.dev
+//  en Firebase Authentication (correo/contraseña). Cada cuenta recuerda su
+//  código de espacio en usuarios/{uid}, así al entrar desde otro dispositivo
+//  se cargan los mismos datos sin copiar el código a mano.
+// =============================================================
+const auth = getAuth(app);
+const DOMINIO = "godsplan.dev";
+const correo = (usuario) => `${usuario}@${DOMINIO}`;
+const usuarioRef = (uid) => doc(db, "usuarios", uid);
+
+/** Avisa cada vez que alguien entra o sale. Devuelve una función para dejar de escuchar. */
+export const alCambiarSesion = (cb) => onAuthStateChanged(auth, cb);
+export const entrar = (usuario, pass) => signInWithEmailAndPassword(auth, correo(usuario), pass);
+export const registrar = (usuario, pass) => createUserWithEmailAndPassword(auth, correo(usuario), pass);
+export const salir = () => signOut(auth);
+/** "luis@godsplan.dev" -> "luis" */
+export const nombreDe = (user) => String(user?.email || "").replace(`@${DOMINIO}`, "");
+
+export async function leerCodigoUsuario(uid) {
+  const snap = await getDoc(usuarioRef(uid));
+  return snap.exists() ? snap.data().codigo || null : null;
+}
+export function guardarCodigoUsuario(uid, codigo, usuario) {
+  return setDoc(usuarioRef(uid), { codigo, usuario, actualizado: Date.now() }, { merge: true });
 }

@@ -35,6 +35,15 @@ App web de finanzas personales en **https://cash.godsplan.dev**. Te dice **cuán
 
 Las fórmulas están en [`js/calc.js`](js/calc.js) y tienen pruebas en [`tests/calc.test.mjs`](tests/calc.test.mjs) (`npm test`).
 
+## Cuenta (usuario y contraseña)
+
+Al abrir la app te pide **entrar** o **crear cuenta** con un usuario y una contraseña. Tú solo escribes el usuario (por ejemplo `luis`); por detrás se guarda en Firebase Authentication como `luis@godsplan.dev`. Ese correo no existe de verdad, solo sirve para que Firebase guarde la cuenta.
+
+- La primera vez que creas tu cuenta, se queda con los datos que ya tenías en ese dispositivo.
+- En otro dispositivo solo **entras** con el mismo usuario y contraseña, y se cargan tus datos solos (la cuenta recuerda tu código en `usuarios/{uid}`).
+- *Ajustes → Mi cuenta → Cerrar sesión* deja el dispositivo limpio.
+- Como el correo es inventado, **no hay "olvidé mi contraseña"**. Si la olvidas, se puede cambiar desde la consola de Firebase (*Authentication → Usuarios*).
+
 ## Sincronizar iPhone y PC
 
 La app no pide cuenta. Cada dispositivo crea un **código privado** con formato `gp-xxxx-xxxx-xxxx` (en Ajustes se muestra tapado; toca el ojo para verlo). Después de tus primeros movimientos, la app te recuerda una vez guardarlo. Para ver los mismos datos en otro dispositivo: copia el código en *Ajustes → Sincronizar dispositivos* y pégalo en el otro. **No lo compartas**: quien lo tenga puede ver y editar tus datos.
@@ -48,6 +57,8 @@ La app no pide cuenta. Cada dispositivo crea un **código privado** con formato 
 1. Entra a [console.firebase.google.com](https://console.firebase.google.com) → proyecto **finanzas-a034f**.
 2. *Compilación → Firestore Database → Crear base de datos* (modo producción, región `nam5` o la más cercana).
 3. Pestaña **Reglas** → pega el contenido de [`firestore.rules`](firestore.rules) → **Publicar**.
+
+4. *Compilación → Authentication → Comenzar → Método de acceso* → activa **Correo electrónico/contraseña** → **Guardar**. Sin esto, crear cuenta muestra "Activa Correo/contraseña en Firebase Authentication".
 
 Sin el paso 3, la app mostrará "Firestore rechazó el acceso". **Si ya las habías publicado antes, vuelve a pegarlas**: ahora solo aceptan códigos con el formato `gp-xxxx-xxxx-xxxx`.
 

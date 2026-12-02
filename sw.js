@@ -1,6 +1,6 @@
 // Service worker: la app abre aunque no haya internet.
 // Firestore NO pasa por aquí (tiene su propia caché en IndexedDB).
-const CACHE = "gpf-v2";
+const CACHE = "gpf-v3";
 const SHELL = [
   "./",
   "./index.html",

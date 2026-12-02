@@ -336,3 +336,12 @@ button.tx:hover { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Entrar / crear cuenta ---------- */
+.auth { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 24px) 20px calc(var(--safe-b) + 24px); background: var(--bg); overflow-y: auto; }
+.auth[hidden] { display: none; }
+.auth__caja { width: 100%; max-width: 380px; display: grid; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 28px 22px; box-shadow: var(--sombra); animation: zoom 0.2s ease; }
+.auth__logo { display: flex; justify-content: center; }
+.auth__titulo { font-size: 22px; font-weight: 800; text-align: center; }
+.auth .ayuda { text-align: center; }
+body.sin-sesion { overflow: hidden; }

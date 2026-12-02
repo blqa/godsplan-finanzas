@@ -204,7 +204,114 @@ async function iniciarFirebase() {
     toast("No se pudo conectar con Firebase: se guarda solo en este dispositivo", { error: true });
     return;
   }
+  fb.alCambiarSesion(alCambiarSesion);
+}
+
+// ---------- Cuenta (usuario + contraseña) ----------
+const RE_USUARIO = /^[a-z0-9._-]{3,20}$/;
+let usuarioActual = null;
+let modoAuth = "entrar";
+
+async function alCambiarSesion(user) {
+  usuarioActual = user;
+  $("#cuentaUsuario").textContent = user ? fb.nombreDe(user) : "—";
+  if (!user) {
+    dejarDeEscuchar?.();
+    dejarDeEscuchar = null;
+    mostrarAuth(true);
+    return;
+  }
+  mostrarAuth(false);
+  try {
+    const suyo = await fb.leerCodigoUsuario(user.uid);
+    if (suyo && suyo !== codigo) {
+      // Esta cuenta ya tiene datos: los cargo en este dispositivo
+      codigo = suyo;
+      localStorage.setItem(LS_CODIGO, codigo);
+      cargarCache();
+    } else if (!suyo) {
+      // Cuenta nueva: se queda con los datos que ya hay en este dispositivo
+      fb.guardarCodigoUsuario(user.uid, codigo, fb.nombreDe(user)).catch(manejarError);
+    }
+  } catch (e) {
+    console.warn("No pude leer la cuenta, sigo con el código de este dispositivo", e);
+  }
+  render();
   escuchar();
+}
+
+function mostrarAuth(si) {
+  $("#auth").hidden = !si;
+  document.body.classList.toggle("sin-sesion", si);
+  if (si) {
+    pintarModoAuth();
+    setTimeout(() => $("#authUsuario").focus(), 50);
+  }
+}
+
+function pintarModoAuth() {
+  const reg = modoAuth === "registro";
+  $("#authTitulo").textContent = reg ? "Crear cuenta" : "Entrar";
+  $("#authAyuda").textContent = reg
+    ? "Elige un usuario y una contraseña. Con ellos entras desde cualquier dispositivo."
+    : "Escribe tu usuario y tu contraseña.";
+  $("#authPass2Campo").hidden = !reg;
+  $("#authPass").autocomplete = reg ? "new-password" : "current-password";
+  $("#authEnviar").textContent = reg ? "Crear cuenta" : "Entrar";
+  $("#authCambiar").textContent = reg ? "Ya tengo cuenta, entrar" : "No tengo cuenta, crear una";
+}
+
+function mensajeAuth(err) {
+  const c = err?.code || "";
+  if (c.includes("email-already-in-use")) return "Ese usuario ya existe, elige otro";
+  if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found") || c.includes("invalid-email"))
+    return "Usuario o contraseña incorrectos";
+  if (c.includes("weak-password")) return "La contraseña debe tener al menos 6 caracteres";
+  if (c.includes("too-many-requests")) return "Demasiados intentos, espera un rato";
+  if (c.includes("network-request-failed")) return "Sin internet, intenta otra vez";
+  if (c.includes("operation-not-allowed") || c.includes("configuration-not-found"))
+    return "Activa Correo/contraseña en Firebase Authentication (ver README)";
+  return "No se pudo, intenta otra vez";
+}
+
+async function enviarAuth(e) {
+  e.preventDefault();
+  if (!fb) return toast("Sin conexión con Firebase", { error: true });
+  const usuario = $("#authUsuario").value.trim().toLowerCase();
+  const pass = $("#authPass").value;
+  if (!RE_USUARIO.test(usuario)) return toast("Usuario: de 3 a 20 letras o números, sin espacios", { error: true });
+  if (pass.length < 6) return toast("La contraseña debe tener al menos 6 caracteres", { error: true });
+  if (modoAuth === "registro" && pass !== $("#authPass2").value) return toast("Las contraseñas no coinciden", { error: true });
+  const btn = $("#authEnviar");
+  btn.disabled = true;
+  try {
+    if (modoAuth === "registro") await fb.registrar(usuario, pass);
+    else await fb.entrar(usuario, pass);
+    $("#authPass").value = "";
+    $("#authPass2").value = "";
+    toast(modoAuth === "registro" ? `Cuenta creada, hola ${usuario}` : `Hola ${usuario}`);
+  } catch (err) {
+    console.error(err);
+    toast(mensajeAuth(err), { error: true });
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cerrarSesion() {
+  if (!fb) return;
+  try {
+    await fb.salir();
+  } catch (e) {
+    return toast("No se pudo cerrar sesión", { error: true });
+  }
+  // Este dispositivo empieza limpio para que la siguiente cuenta no vea estos datos
+  codigo = generarCodigo();
+  localStorage.setItem(LS_CODIGO, codigo);
+  estado = clonar(ESTADO_INICIAL);
+  movimientos = [];
+  modoAuth = "entrar";
+  render();
 }
 function escuchar() {
   if (!fb) return;
@@ -1022,6 +1129,9 @@ function montar() {
     toast("Listo: ahora ves los datos de ese código");
   });
   $("#btnVerCodigo").addEventListener("click", () => { codigoVisible = !codigoVisible; render(); });
+  $("#formAuth").addEventListener("submit", enviarAuth);
+  $("#authCambiar").addEventListener("click", () => { modoAuth = modoAuth === "registro" ? "entrar" : "registro"; pintarModoAuth(); });
+  $("#btnSalir").addEventListener("click", cerrarSesion);
   $("#btnExportar").addEventListener("click", exportar);
   $("#btnImportar").addEventListener("click", () => $("#archivoImportar").click());
   $("#archivoImportar").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ""; });
