@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b0a0a'/%3E%3Cpath%20d='M28%2010h8v16h16v8H36v22h-8V34H12v-8h16z'%20fill='%23ef5058'/%3E%3C/svg%3E">
   <link rel="preload" href="letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  <link rel="stylesheet" href="styles.css?v=20261229g">
+  <link rel="stylesheet" href="styles.css?v=20261229h">
 </head>
 <body>
   <!-- Pantalla de entrada -->
@@ -102,6 +102,7 @@
           <p id="t-cuenta" class="ayuda"></p>
           <button class="btn" id="b-exportar" type="button">Descargar respaldo</button>
           <label class="btn btn--archivo">Cargar respaldo<input type="file" id="i-importar" accept="application/json" hidden></label>
+          <label class="btn btn--archivo">Importar cobros (CSV)<input type="file" id="i-cobros" accept=".csv,text/csv" hidden></label>
           <button class="btn" id="b-salir" type="button">Cerrar sesión</button>
         </div>
       </section>
@@ -211,6 +212,6 @@
 
   <div class="aviso" id="aviso" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261229g"></script>
+  <script type="module" src="app.js?v=20261229h"></script>
 </body>
 </html>

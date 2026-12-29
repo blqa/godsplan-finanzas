@@ -62,3 +62,13 @@ test("pagos mensual, bimestral, quincenal por nómina, con fin", () => {
   assert.equal(r.total, 46 + 275);
   assert.equal(r.sinMonto, 1);
 });
+
+test("importar cobros desde CSV", async () => {
+  const { leerCobrosCSV } = await import("../calc.js");
+  const cfg = { dias: [5, 20], ajuste: "siguiente" };
+  const csv = "periodo_inicio,periodo_fin,fecha_pago,neto,nota\n2026-01-01,2026-01-15,2026-01-20,1000.50,\n2026-01-16,2026-01-31,,\"1,200\",x\nmal,,,,\n";
+  const { registros, malos } = leerCobrosCSV(csv, cfg);
+  assert.equal(registros["2026-01-20"].nomina, 1000.5);
+  assert.equal(registros["2026-02-05"].nomina, 1200);
+  assert.deepEqual(malos, [4]);
+});

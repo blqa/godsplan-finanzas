@@ -452,6 +452,25 @@ $("#i-importar").addEventListener("change", async (ev) => {
   }
 });
 
+$("#i-cobros").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  try {
+    const { registros, malos } = C.leerCobrosCSV(await file.text(), state.cobros.config);
+    const n = Object.keys(registros).length;
+    if (!n) { aviso("No encontré cobros en ese archivo."); return; }
+    for (const [k, r] of Object.entries(registros)) {
+      state.cobros.registros[k] = r;
+      delete state.cobros.omitidos[k];
+      delete state.cobros.pospuestos[k];
+    }
+    guardar(`Importé ${n} cobro${n === 1 ? "" : "s"}${malos.length ? ` (no entendí ${malos.length} renglón${malos.length === 1 ? "" : "es"})` : ""}`);
+  } catch (e) {
+    aviso(e.message || "Ese archivo no es un CSV de cobros.");
+  }
+});
+
 // ---------------- Detalle de un día ----------------
 let diaAbierto = null;
 function abrirDia(f) {

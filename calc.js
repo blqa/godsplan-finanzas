@@ -233,3 +233,69 @@ export function resumenMes(state, y, m) {
 
 export const dinero = (n) =>
   n == null || isNaN(n) ? "—" : "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+// ---------------- Importar cobros desde CSV ----------------
+// Columnas (con encabezado): periodo_inicio, periodo_fin, fecha_pago, neto, nota
+// Fechas AAAA-MM-DD o DD/MM/AAAA. fecha_pago puede ir vacía: se usa el día de cobro que toca.
+function fechaCSV(t) {
+  t = (t || "").trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  return null;
+}
+function filasCSV(texto) {
+  const filas = [];
+  for (const linea of texto.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    if (!linea.trim()) continue;
+    const celdas = [];
+    let cur = "", q = false;
+    for (let i = 0; i < linea.length; i++) {
+      const ch = linea[i];
+      if (q) {
+        if (ch === '"' && linea[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === "," || ch === ";") { celdas.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    celdas.push(cur);
+    filas.push(celdas.map((c) => c.trim()));
+  }
+  return filas;
+}
+/** Convierte un CSV de nóminas en registros de cobro { clave: registro }. Devuelve también los renglones que no se entendieron. */
+export function leerCobrosCSV(texto, cfg) {
+  const filas = filasCSV(texto);
+  if (!filas.length) return { registros: {}, malos: [] };
+  const enc = filas[0].map((c) => c.toLowerCase());
+  const col = (...nombres) => enc.findIndex((c) => nombres.includes(c));
+  const iFin = col("periodo_fin", "fin"), iPago = col("fecha_pago", "fecha", "pago"), iNeto = col("neto", "monto", "nomina"), iNota = col("nota");
+  if (iNeto < 0 || (iFin < 0 && iPago < 0)) throw new Error("Faltan columnas: necesito neto y fecha_pago o periodo_fin.");
+  const registros = {}, malos = [];
+  filas.slice(1).forEach((f, n) => {
+    const neto = Number(String(f[iNeto] || "").replace(/[$\s,]/g, ""));
+    const pago = iPago >= 0 ? fechaCSV(f[iPago]) : null;
+    const fin = iFin >= 0 ? fechaCSV(f[iFin]) : null;
+    if (!(neto > 0) || (!pago && !fin)) { malos.push(n + 2); return; }
+    let elegido = null;
+    if (pago) {
+      // El día de cobro (nominal) cuya fecha ajustada queda más cerca de la fecha real de pago
+      let mejor = Infinity;
+      for (const c of cobrosEntre(sumarDias(pago, -20), sumarDias(pago, 20), cfg)) {
+        const d = Math.abs(fecha(c.esperado) - fecha(pago));
+        if (d < mejor) { mejor = d; elegido = c; }
+      }
+    } else {
+      elegido = cobrosEntre(sumarDias(fin, 1), sumarDias(fin, 40), cfg).find((c) => c.clave > fin) || null;
+    }
+    if (!elegido) { malos.push(n + 2); return; }
+    registros[elegido.clave] = {
+      fecha: pago || elegido.esperado, nomina: neto, transferencia: 0, otros: 0,
+      nota: (iNota >= 0 && f[iNota]) || "Importado de recibo", ts: Date.now(),
+    };
+  });
+  return { registros, malos };
+}
