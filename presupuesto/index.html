@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="es-MX" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="God's Plan Finanzas: cuánto puedes gastar hoy, bóveda de ahorro oculta, pagos fijos, deudas y préstamos." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finanzas" />
+  <title>God's Plan | Finanzas</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <script>
+    // Tema antes de pintar (evita parpadeo)
+    try { if (localStorage.getItem("gpf.tema") === "claro") document.documentElement.classList.remove("dark"); } catch {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-vista="inicio">
+  <!-- Entrar / crear cuenta -->
+  <div class="auth" id="auth" hidden>
+    <form class="auth__caja" id="formAuth">
+      <div class="auth__logo"><img src="icons/icon.svg" alt="" width="56" height="56" /></div>
+      <h1 class="auth__titulo" id="authTitulo">Entrar</h1>
+      <p class="ayuda" id="authAyuda">Escribe tu usuario y tu contraseña.</p>
+      <label class="campo"><span>Usuario</span><input type="text" id="authUsuario" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="luis" /></label>
+      <label class="campo"><span>Contraseña</span><input type="password" id="authPass" autocomplete="current-password" placeholder="Mínimo 6 caracteres" /></label>
+      <label class="campo" id="authPass2Campo" hidden><span>Repite la contraseña</span><input type="password" id="authPass2" autocomplete="new-password" /></label>
+      <button class="btn btn--rojo btn--bloque" type="submit" id="authEnviar">Entrar</button>
+      <button class="btn btn--borde btn--bloque" type="button" id="authCambiar">No tengo cuenta, crear una</button>
+    </form>
+  </div>
+
+  <!-- HEADER -->
+  <header class="topbar">
+    <div class="topbar__in">
+      <div class="marca">
+        <span class="marca__ico"><i class="ph-fill ph-wallet"></i></span>
+        <div>
+          <h1 class="marca__nombre">God's Plan</h1>
+          <p class="marca__fecha" id="fechaHoy">—</p>
+        </div>
+      </div>
+      <div class="topbar__acciones">
+        <span class="sync" id="syncEstado" title="Sincronización"><span class="sync__dot"></span><span class="sync__txt">Cargando…</span></span>
+        <button class="redondo" id="btnTema" aria-label="Cambiar tema claro/oscuro"><i class="ph-bold ph-sun"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="contenido">
+    <!-- ================= INICIO ================= -->
+    <section class="vista" id="vista-inicio" data-vista="inicio">
+      <div class="grid-inicio">
+        <!-- Hero: puedes gastar hoy -->
+        <article class="card hero" id="hero">
+          <div class="fila-entre">
+            <span class="etiqueta etiqueta--rojo"><i class="ph-fill ph-lightning"></i> <span id="heroTitulo">Puedes gastar hoy</span></span>
+            <span class="badge" id="badgeDias">— días</span>
+          </div>
+          <div class="hero__monto num" id="restanteHoy">$0.00</div>
+          <p class="hero__expl" id="heroExpl">Configura tu saldo para empezar.</p>
+
+          <div class="barra" id="barra" role="progressbar" aria-label="Uso del límite de hoy" aria-valuemin="0" aria-valuemax="100">
+            <span class="barra__gasto" id="barraGasto"></span><span class="barra__boveda" id="barraBoveda"></span>
+          </div>
+          <div class="leyenda">
+            <span><i class="punto punto--rojo"></i>Gastado <b class="num" id="gastadoHoy">$0</b></span>
+            <span><i class="punto punto--gris"></i>A bóveda <b class="num" id="bovedaHoy">$0</b></span>
+            <span>Límite <b class="num" id="limiteHoy">$0</b></span>
+          </div>
+
+          <div class="mini-stats">
+            <div><span>Saldo</span><b class="num" id="saldoTotal">$0</b></div>
+            <div><span>Disponible</span><b class="num" id="saldoDisponible">$0</b></div>
+            <div><span>Pago</span><b class="num" id="proximoPago">—</b></div>
+          </div>
+
+          <p class="proyeccion" id="proyeccion" hidden></p>
+          <div class="horizonte" id="horizonte" hidden>
+            <span><i class="ph-fill ph-binoculars"></i> <span id="horizonteTxt">Proyección quincena siguiente</span></span>
+            <button class="btn-mini" id="btnHorizonte">Activar</button>
+          </div>
+          <div class="aviso" id="aviso" hidden></div>
+
+          <form class="setup" id="formSetup" hidden autocomplete="off">
+            <p class="setup__t">Empecemos: ¿cuánto dinero tienes ahorita?</p>
+            <div class="campo-dinero"><span>$</span><input class="num" id="setupSaldo" type="text" inputmode="decimal" placeholder="0.00" aria-label="Saldo actual" /></div>
+            <button class="btn btn--rojo btn--bloque" type="submit">Empezar</button>
+            <p class="ayuda">Tu día de pago se configura en Ajustes (por defecto quincenal: 15 y fin de mes).</p>
+          </form>
+        </article>
+
+        <!-- Balance del mes -->
+        <article class="card" id="balanceCard">
+          <div class="fila-entre mb">
+            <span class="etiqueta"><i class="ph-bold ph-coins etq-rojo"></i> Balance total</span>
+            <button class="btn-mini" id="btnAjustar">Ajustar</button>
+          </div>
+          <div class="balance num" id="balanceTotal">$0.00</div>
+          <div class="dos-col borde-top">
+            <div>
+              <span class="mini-lbl"><i class="ph-bold ph-arrow-down-left verde"></i> Ingresos del mes</span>
+              <b class="num verde grande" id="ingresosMes">$0.00</b>
+            </div>
+            <div class="der">
+              <span class="mini-lbl">Gastos del mes <i class="ph-bold ph-arrow-up-right rojo"></i></span>
+              <b class="num rojo grande" id="gastosMes">$0.00</b>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bóveda -->
+        <article class="card" id="boveda">
+          <div class="fila-entre mb">
+            <span class="etiqueta"><i class="ph-fill ph-lock-key etq-rojo"></i> Bóveda oculta</span>
+            <button class="redondo" id="btnOjo" aria-pressed="false" aria-label="Mostrar bóveda"><i class="ph-bold ph-eye"></i></button>
+          </div>
+          <div class="boveda__monto num" id="bovedaMonto">$ •••••</div>
+          <p class="ayuda" id="bovedaNota">Se aparta el <b id="bovedaPctTxt">0%</b> de cada ingreso. Cámbialo en Ajustes.</p>
+          <div class="dos-botones">
+            <button class="btn btn--rojo" id="btnSobrante"><i class="ph-bold ph-arrow-line-down"></i> <span>Mandar sobrante</span></button>
+            <button class="btn btn--borde" id="btnRetirar">Retirar</button>
+          </div>
+        </article>
+
+        <!-- Deudas / préstamos -->
+        <div class="dos-col" id="resumenDeudas">
+          <button class="card card--mini" data-ir="pagos">
+            <span class="mini-lbl"><i class="ph-fill ph-trend-down rojo"></i> Deudas a plazos</span>
+            <b class="num grande" id="deudaTotal">$0.00</b>
+          </button>
+          <button class="card card--mini der" data-ir="pagos">
+            <span class="mini-lbl">Préstamos <i class="ph-fill ph-handshake azul"></i></span>
+            <b class="num grande" id="prestamoNeto">$0.00</b>
+          </button>
+        </div>
+
+        <!-- Recientes -->
+        <article class="recientes">
+          <div class="fila-entre mb">
+            <h3 class="titulo-sec">Actividad reciente</h3>
+            <button class="link" data-ir="historial">Ver todo <i class="ph-bold ph-arrow-right"></i></button>
+          </div>
+          <div class="lista-tx" id="recientes"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= HISTORIAL ================= -->
+    <section class="vista" id="vista-historial" data-vista="historial">
+      <h2 class="titulo-vista">Explorador de movimientos</h2>
+      <article class="card mb2">
+        <div class="fila-entre mb">
+          <h3 class="titulo-sec">Resumen del filtro</h3>
+          <i class="ph-fill ph-chart-line-up rojo grande"></i>
+        </div>
+        <div class="dos-col">
+          <div><span class="mini-lbl">Entradas</span><b class="num verde grande" id="histEntradas">$0.00</b></div>
+          <div><span class="mini-lbl">Salidas</span><b class="num rojo grande" id="histSalidas">$0.00</b></div>
+        </div>
+      </article>
+      <div class="buscador">
+        <label class="buscador__campo"><i class="ph-bold ph-magnifying-glass"></i><input type="search" id="histBuscar" placeholder="Buscar…" aria-label="Buscar movimientos" /></label>
+        <select id="histMes" aria-label="Filtrar por mes"><option value="">Todos los meses</option></select>
+      </div>
+      <div class="pills" id="filtros">
+        <button class="pill activo" data-f="todo">Todos</button>
+        <button class="pill" data-f="ingreso">Ingresos</button>
+        <button class="pill" data-f="gasto">Gastos</button>
+        <button class="pill" data-f="boveda">Bóveda</button>
+      </div>
+      <div id="historialLista"></div>
+    </section>
+
+    <!-- ================= PAGOS ================= -->
+    <section class="vista" id="vista-pagos" data-vista="pagos">
+      <div class="grid-pagos">
+        <div>
+          <div class="cabecera-sec">
+            <h2><i class="ph-bold ph-calendar-check rojo"></i> Pagos fijos</h2>
+            <button class="btn-mini" id="btnNuevoFijo"><i class="ph-bold ph-plus"></i> Nuevo</button>
+          </div>
+          <p class="ayuda mb">Los que vencen antes de tu próximo pago se apartan de tu disponible. Toca ✓ cuando lo pagues.</p>
+          <div id="listaFijos" class="lista-tx"></div>
+        </div>
+        <div>
+          <div class="cabecera-sec">
+            <h2><i class="ph-bold ph-chart-bar-horizontal azul"></i> Deudas a plazos</h2>
+            <button class="btn-mini" id="btnNuevaDeuda"><i class="ph-bold ph-plus"></i> Nuevo</button>
+          </div>
+          <div id="listaDeudas" class="lista-tx"></div>
+        </div>
+        <div>
+          <div class="cabecera-sec">
+            <h2><i class="ph-bold ph-handshake verde"></i> Préstamos</h2>
+            <button class="btn-mini" id="btnNuevoPrestamo"><i class="ph-bold ph-plus"></i> Nuevo</button>
+          </div>
+          <div class="dos-col mb">
+            <div class="card card--centro"><span class="mini-lbl">Me deben</span><b class="num verde grande" id="meDeben">$0.00</b></div>
+            <div class="card card--centro"><span class="mini-lbl">Debo</span><b class="num rojo grande" id="debo">$0.00</b></div>
+          </div>
+          <div id="listaPrestamos" class="lista-tx"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= AJUSTES ================= -->
+    <section class="vista" id="vista-ajustes" data-vista="ajustes">
+      <h2 class="titulo-vista">Configuración</h2>
+      <div class="grid-ajustes">
+        <form class="card pila" id="formAjustes" autocomplete="off">
+          <h3 class="titulo-card"><i class="ph-bold ph-sliders-horizontal rojo"></i> Parámetros financieros</h3>
+
+          <label class="campo"><span>Frecuencia de ingresos</span>
+            <select id="setFrecuencia">
+              <option value="quincenal">Quincenal (15 y fin de mes)</option>
+              <option value="quincenal-custom">Quincenal (personalizada)</option>
+              <option value="mensual">Mensual</option>
+              <option value="manual">Fecha manual</option>
+            </select>
+          </label>
+          <div class="dos-col" id="boxCustom" hidden>
+            <label class="campo"><span>Primer pago (día)</span><select id="setDia1"></select></label>
+            <label class="campo"><span>Segundo pago (día)</span><select id="setDia2"></select></label>
+          </div>
+          <label class="campo" id="boxMensual" hidden><span>Día de pago</span><select id="setDiaMensual"></select></label>
+          <label class="campo" id="boxManual" hidden><span>Fecha del próximo pago</span><input type="date" id="setFechaManual" /></label>
+          <label class="check"><input type="checkbox" id="setHabil" checked /><span>Si cae en sábado o domingo, recorrer al lunes</span></label>
+          <label class="check"><input type="checkbox" id="setIncluirHoy" checked /><span>Contar el día de hoy en el reparto</span></label>
+          <p class="ayuda" id="setProximo"></p>
+
+          <hr />
+          <label class="campo"><span>Ahorro forzoso (se aparta de cada ingreso a la bóveda)</span>
+            <select id="setAhorro">
+              <option value="0">Desactivado (0%)</option>
+              <option value="5">5%</option>
+              <option value="10">10%</option>
+              <option value="15">15%</option>
+              <option value="20">20%</option>
+              <option value="25">25%</option>
+              <option value="30">30%</option>
+            </select>
+          </label>
+
+          <hr />
+          <label class="check"><input type="checkbox" id="setManual" /><span><i class="ph-fill ph-push-pin rojo"></i> Fijar límite diario manual</span></label>
+          <div class="campo-dinero chico" id="boxLimiteManual" hidden><span>$</span><input class="num" type="text" inputmode="decimal" id="setManualMonto" placeholder="500" aria-label="Límite diario manual" /></div>
+          <p class="ayuda" id="ayudaManual" hidden>La app deja de calcular el límite con tu saldo y usa siempre este monto.</p>
+
+          <label class="campo"><span id="lblIngresoBase">Ingreso base por quincena (modo horizonte)</span>
+            <div class="campo-dinero chico"><span>$</span><input class="num" type="text" inputmode="decimal" id="setIngresoBase" placeholder="Ej. 6500" /></div>
+          </label>
+
+          <button class="btn btn--rojo btn--bloque" type="submit">Guardar cambios</button>
+        </form>
+
+        <div class="pila">
+          <article class="card pila">
+            <h3 class="titulo-card"><i class="ph-bold ph-user-circle rojo"></i> Mi cuenta</h3>
+            <p class="ayuda">Entraste como <b id="cuentaUsuario">—</b>. Con tu usuario y contraseña ves tus datos en cualquier dispositivo.</p>
+            <button class="btn btn--borde btn--bloque" id="btnSalir" type="button"><i class="ph-bold ph-sign-out"></i> Cerrar sesión</button>
+          </article>
+
+          <article class="card pila">
+            <h3 class="titulo-card"><i class="ph-bold ph-devices rojo"></i> Sincronizar iPhone y PC</h3>
+            <p class="ayuda">Tu código privado. Pégalo en tu otro dispositivo para ver los mismos datos. No lo compartas.</p>
+            <div class="codigo"><code class="num" id="codigoActual">—</code><button class="redondo redondo--alto" type="button" id="btnVerCodigo" aria-label="Mostrar u ocultar código"><i class="ph-bold ph-eye"></i></button><button class="btn btn--borde" type="button" id="btnCopiar">Copiar</button></div>
+            <form class="codigo" id="formCodigo" autocomplete="off">
+              <input type="text" id="codigoNuevo" placeholder="Pega aquí tu código" autocapitalize="off" spellcheck="false" aria-label="Código de sincronización" />
+              <button class="btn btn--borde" type="submit">Usar</button>
+            </form>
+          </article>
+
+          <article class="card pila">
+            <h3 class="titulo-card">Gestión de datos</h3>
+            <div class="dos-col">
+              <button class="btn btn--borde btn--alto" id="btnExportar" type="button"><i class="ph-bold ph-download-simple"></i> Exportar (JSON)</button>
+              <button class="btn btn--borde btn--alto" id="btnImportar" type="button"><i class="ph-bold ph-upload-simple"></i> Importar (JSON)</button>
+              <input type="file" id="archivoImportar" accept=".json,application/json" hidden />
+            </div>
+            <button class="btn btn--peligro btn--bloque" id="btnBorrarTodo" type="button">Borrar todos los datos</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <footer class="credito"><a href="https://godsplan.dev" target="_blank" rel="noopener">© 2026 God's Plan · godsplan.dev</a></footer>
+  </main>
+
+  <!-- BARRA INFERIOR -->
+  <nav class="nav" aria-label="Secciones">
+    <button class="nav__btn activo" data-ir="inicio" aria-label="Inicio"><i class="ph-fill ph-squares-four"></i></button>
+    <button class="nav__btn" data-ir="historial" aria-label="Movimientos"><i class="ph-fill ph-list-dashes"></i></button>
+    <div class="nav__centro"><button class="nav__mas" id="btnMas" aria-label="Registrar gasto o ingreso"><i class="ph-bold ph-plus"></i></button></div>
+    <button class="nav__btn" data-ir="pagos" aria-label="Pagos y deudas"><i class="ph-fill ph-receipt"></i></button>
+    <button class="nav__btn" data-ir="ajustes" aria-label="Ajustes"><i class="ph-fill ph-gear"></i></button>
+  </nav>
+
+  <!-- Modal genérico -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__fondo" data-cerrar></div>
+    <div class="modal__caja" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+      <div class="modal__cab">
+        <h3 id="modalTitulo">—</h3>
+        <button class="cerrar" type="button" data-cerrar aria-label="Cerrar"><i class="ph-bold ph-x"></i></button>
+      </div>
+      <form id="modalForm" autocomplete="off"></form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><i class="ph-bold ph-check-circle"></i><span id="toastMsg">Hecho</span><button id="toastAccion" type="button" hidden></button></div>
+</body>
+</html>

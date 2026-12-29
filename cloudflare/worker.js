@@ -1,8 +1,9 @@
 // Worker "godsplan-cash" (Cloudflare) que sirve https://cash.godsplan.dev
+// En / está el calendario de pagos; en /presupuesto/ la app anterior (cuánto puedes gastar hoy).
 // Lee los archivos directo de la rama main de GitHub, así que cada push
 // se publica solo (tarda ~1 minuto por la caché).
 const ORIGEN = "https://raw.githubusercontent.com/blqa/godsplan-finanzas/main";
-const TIPOS = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", json: "application/json", webmanifest: "application/manifest+json", svg: "image/svg+xml", png: "image/png", ico: "image/x-icon", txt: "text/plain; charset=utf-8" };
+const TIPOS = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", json: "application/json", webmanifest: "application/manifest+json", svg: "image/svg+xml", png: "image/png", ico: "image/x-icon", woff2: "font/woff2", txt: "text/plain; charset=utf-8" };
 // "?v=minuto" evita la caché de 5 min de raw.githubusercontent.com: los cambios salen en ~1 min
 const traer = (ruta) => fetch(ORIGEN + ruta + "?v=" + Math.floor(Date.now() / 60000), { cf: { cacheTtl: 60, cacheEverything: true } });
 export default {

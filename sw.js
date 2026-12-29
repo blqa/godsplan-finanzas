@@ -1,58 +1,12 @@
-// Service worker: la app abre aunque no haya internet.
-// Firestore NO pasa por aquí (tiene su propia caché en IndexedDB).
-const CACHE = "gpf-v3";
-const SHELL = [
-  "./",
-  "./index.html",
-  "./css/styles.css",
-  "./js/app.js",
-  "./js/calc.js",
-  "./js/firebase.js",
-  "./icons/icon.svg",
-  "./manifest.webmanifest",
-];
-const CDN = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "unpkg.com"];
-
-self.addEventListener("install", (e) => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
-});
-
+// La versión anterior de cash.godsplan.dev registraba un service worker aquí.
+// Este archivo lo reemplaza y se borra solo, junto con su caché vieja,
+// para que el calendario de pagos siempre cargue la versión más nueva.
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))
+      .then(() => self.registration.unregister())
+      .then(() => self.clients.matchAll())
+      .then((cs) => cs.forEach((c) => c.navigate(c.url)))
   );
-});
-
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-
-  // Archivos de la app: primero red (para ver siempre la última versión), si falla, caché.
-  if (url.origin === self.location.origin) {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
-    );
-    return;
-  }
-
-  // SDK de Firebase y fuentes: primero caché (no cambian).
-  if (CDN.includes(url.hostname)) {
-    e.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            if (res.ok || res.type === "opaque") caches.open(CACHE).then((c) => c.put(req, res.clone()));
-            return res;
-          })
-      )
-    );
-  }
 });

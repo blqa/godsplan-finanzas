@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as c from "../calc.js";
+
+const cfg = { dias: [5, 20], ajuste: "siguiente" };
+
+test("festivos 2027", () => {
+  const f = c.festivos(2027);
+  assert.ok(f.has("2027-02-01") && f.has("2027-03-15") && f.has("2027-11-15"));
+});
+
+test("cobros se recorren al siguiente día hábil", () => {
+  const r = c.cobrosEntre("2026-12-01", "2027-01-31", cfg, {});
+  assert.deepEqual(r.map((x) => [x.clave, x.fecha]), [
+    ["2026-12-05", "2026-12-07"], // sábado -> lunes
+    ["2026-12-20", "2026-12-21"], // domingo -> lunes
+    ["2027-01-05", "2027-01-05"],
+    ["2027-01-20", "2027-01-20"],
+  ]);
+});
+
+test("cobro se adelanta si eliges 'anterior'", () => {
+  const r = c.cobrosEntre("2026-12-01", "2026-12-31", { dias: [5, 20], ajuste: "anterior" });
+  assert.deepEqual(r.map((x) => x.fecha), ["2026-12-04", "2026-12-18"]);
+});
+
+test("registro con fecha real mueve el cobro", () => {
+  const regs = { "2026-12-05": { fecha: "2026-12-04", nomina: 100, transferencia: 50 } };
+  const r = c.cobrosEntre("2026-12-01", "2026-12-31", cfg, regs);
+  assert.equal(r[0].fecha, "2026-12-04");
+  assert.equal(c.totalRegistro(r[0].registro), 150);
+});
+
+test("rango de varios años no se cicla", () => {
+  assert.equal(c.cobrosEntre("2026-01-01", "2028-12-31", cfg).length, 72);
+});
+
+test("pendientes: el cobro de hoy y los pasados sin registrar", () => {
+  const st = { inicioPreguntas: "2026-12-10", cobros: { config: cfg, registros: {} } };
+  assert.deepEqual(c.cobrosPendientes(st, "2027-01-05").map((x) => x.clave), ["2026-12-20", "2027-01-05"]);
+  st.cobros.registros["2026-12-20"] = { fecha: "2026-12-21", nomina: 1 };
+  st.cobros.pospuestos = { "2027-01-05": "2027-01-05" };
+  assert.deepEqual(c.cobrosPendientes(st, "2027-01-05"), []);
+  assert.equal(c.cobrosPendientes(st, "2027-01-06").length, 1);
+});
+
+test("pagos mensual, bimestral, quincenal por nómina, con fin", () => {
+  const st = {
+    cobros: { config: cfg },
+    pagos: [
+      { id: "a", nombre: "Netflix", frecuencia: "mensual", dia: 31, monto: 46 },
+      { id: "b", nombre: "Internet", frecuencia: "bimestral", dia: 5, desde: "2027-02", monto: 275 },
+      { id: "c", nombre: "Fonacot", frecuencia: "quincenal", porNomina: true, monto: null, fin: "2027-02-10" },
+    ],
+  };
+  const f = (id, a, b) => c.fechasDePago(st.pagos.find((p) => p.id === id), a, b, cfg);
+  assert.deepEqual(f("a", "2027-02-01", "2027-03-31"), ["2027-02-28", "2027-03-31"]);
+  assert.deepEqual(f("b", "2027-01-01", "2027-06-30"), ["2027-02-05", "2027-04-05", "2027-06-05"]);
+  assert.deepEqual(f("c", "2027-01-01", "2027-03-31"), ["2027-01-05", "2027-01-20", "2027-02-05"]);
+  assert.equal(c.pagosQueFaltan(st.pagos[2], cfg, "2027-01-06"), 2);
+  const r = c.resumenMes(st, 2027, 1);
+  assert.equal(r.total, 46 + 275);
+  assert.equal(r.sinMonto, 1);
+});

@@ -1,5 +1,17 @@
 # God's Plan · Finanzas
 
+**https://cash.godsplan.dev** abre tu **calendario de pagos**: suscripciones, servicios, deudas y tarjetas en un calendario, junto con tus días de cobro (5 y 20, recorridos al siguiente día hábil si caen en sábado, domingo o festivo). Al entrar, si hoy es día de cobro o te falta anotar uno, lo primero que pregunta es cuánto te pagaron (nómina, transferencia y otros).
+
+- Archivos del calendario: `index.html`, `app.js` (pantalla), `calc.js` (fechas, cobros y festivos), `nube.js` (cuenta y guardado), `styles.css` (estilo de omt.godsplan.dev, letra Archivo en `letras/`).
+- Tus datos se guardan en Firebase, proyecto **finanzas-a034f**, en `usuarios/{tu uid}` campo `calendario`. Sin cuenta, se quedan solo en el dispositivo.
+- Pruebas: `npm test`.
+
+La app anterior ("cuánto puedes gastar hoy", con bóveda de ahorro) quedó completa en [`presupuesto/`](presupuesto/) y se abre en **https://cash.godsplan.dev/presupuesto/**. Lo que sigue abajo es su documentación original.
+
+---
+
+# God's Plan · Finanzas
+
 App web de finanzas personales en **https://cash.godsplan.dev**. Te dice **cuánto puedes gastar hoy** sin quedarte en $0 antes de tu próximo pago, y esconde tu ahorro en una **bóveda oculta**.
 
 - HTML + CSS + JavaScript puro (sin compilar). Fuente Plus Jakarta Sans, íconos Phosphor, tema oscuro/claro.
