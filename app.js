@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261229o";
-import { logoHTML } from "./logos.js?v=20261229o";
+import * as C from "./calc.js?v=20261229p";
+import { logoHTML } from "./logos.js?v=20261229p";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229o");
+    nube = await import("./nube.js?v=20261229p");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229o"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261229p"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229o"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261229p"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -753,19 +753,6 @@ document.addEventListener("visibilitychange", () => {
 
 iniciar();
 
-// ---------- Menú de la izquierda (PC): se puede contraer y se acuerda ----------
-function ponerMenu(chico) {
-  document.documentElement.classList.toggle("menu-chico", chico);
-  const b = $("#b-plegar");
-  const t = chico ? "Expandir menú" : "Contraer menú";
-  b.setAttribute("aria-label", t);
-  b.title = t;
-  b.querySelector(".tabs__txt").textContent = t;
-  $$(".tabs button[data-tab]").forEach((x) => { const n = x.querySelector(".tabs__txt").textContent; x.title = chico ? n : ""; if (chico) x.setAttribute("aria-label", n); else x.removeAttribute("aria-label"); });
-}
-ponerMenu(localStorage.getItem("gp-pagos:menu") === "chico");
-$("#b-plegar").addEventListener("click", () => {
-  const chico = !document.documentElement.classList.contains("menu-chico");
-  try { localStorage.setItem("gp-pagos:menu", chico ? "chico" : "grande"); } catch {}
-  ponerMenu(chico);
-});
+// ---------- Menú de la izquierda (PC): solo íconos; se abre al pasar el mouse ----------
+try { localStorage.removeItem("gp-pagos:menu"); } catch {}
+

@@ -326,25 +326,20 @@ img { max-width: 100%; }
 .semana__dias span { display: grid; place-items: center; height: 46px; border-radius: 12px; border: 2px solid var(--border-strong); font-size: 16px; font-weight: 800; background: var(--papel); }
 .semana__dias input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 
-/* ---------- Menú contraíble (solo PC) ---------- */
-.tabs__plegar { display: none; }
+/* ---------- PC: menú de solo íconos que se abre al pasar el mouse ---------- */
 @media (min-width: 1024px) {
-  .tabs__plegar { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; margin-top: auto; border-radius: var(--radius); font-size: 14px; font-weight: 600; color: var(--text-2); }
-  .tabs__plegar i { font-size: 20px; }
-  .tabs__plegar:hover { background: var(--surface-3); color: var(--tinta); }
-  .app, .tabs, .fab { transition: width .2s, margin .2s; }
-  .menu-chico .app { margin-left: 80px; }
-  .menu-chico .tabs { width: 80px; padding-left: 12px; padding-right: 12px; }
-  .menu-chico .tabs .tabs__txt { display: none; }
-  .menu-chico .tabs__marca { padding: 0 0 26px; justify-content: center; }
-  .menu-chico .tabs button { justify-content: center; padding: 0; }
-  .menu-chico .tabs__plegar i { transform: scaleX(-1); }
-  .menu-chico .fab { width: 56px; height: 56px; left: 12px; border-radius: 99px; }
-  .menu-chico .fab span { display: none; }
+  .app { margin-left: 80px; }
+  .tabs { width: 80px; padding-left: 12px; padding-right: 12px; overflow: hidden; transition: width .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s; z-index: 40; }
+  .tabs:hover, .tabs:focus-within { width: 248px; box-shadow: 12px 0 40px rgba(16, 24, 24, .12); }
+  .tabs .tabs__txt { white-space: nowrap; opacity: 0; transition: opacity .15s; }
+  .tabs:hover .tabs__txt, .tabs:focus-within .tabs__txt { opacity: 1; transition-delay: .06s; }
+  .tabs__marca { padding: 0 0 26px 10px; }
+  .tabs button { padding: 0 16px; }
+  .fab { width: 56px; height: 56px; left: 12px; border-radius: 99px; z-index: 41; }
+  .fab span { display: none; }
 }
 
 /* ---------- Teléfono: dock estilo liquid glass ---------- */
-.tabs .tabs__plegar { display: none; }
 @media (max-width: 1023px) {
   .tabs { overflow: hidden; isolation: isolate; height: 64px; border-radius: 32px; border: 1px solid rgba(255, 255, 255, .75); background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .38)); -webkit-backdrop-filter: blur(26px) saturate(1.9) brightness(1.04); backdrop-filter: blur(26px) saturate(1.9) brightness(1.04); box-shadow: 0 12px 32px rgba(16, 24, 24, .16), 0 2px 6px rgba(16, 24, 24, .08), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(16, 24, 24, .06); }
   .tabs::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: radial-gradient(120% 90% at 20% -20%, rgba(255, 255, 255, .7), transparent 55%), radial-gradient(90% 80% at 110% 130%, rgba(205, 243, 224, .35), transparent 60%); }
