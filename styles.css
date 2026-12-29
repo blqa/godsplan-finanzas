@@ -303,19 +303,16 @@ img { max-width: 100%; }
 .dia__lista em:has(.logo)::before { display: none; }
 
 /* ---------- Botón "Ya lo pagué" ---------- */
-.conpago { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
-.pagado { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta); font-size: 15px; font-weight: 700; white-space: nowrap; }
-.conpago .pagado { border-radius: var(--radius); }
-.pagado i { font-size: 18px; }
+.conpago { border: 1px solid var(--border); border-radius: var(--radius); background: var(--papel); overflow: hidden; }
+.conpago .fila { border: 0; border-radius: 0; background: none; padding-bottom: 4px; }
+.fila__txt { min-width: 0; }
+.pagado { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1.5px solid var(--border-strong); background: var(--papel); color: var(--tinta); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.conpago .pagado { margin: 0 16px 12px 68px; }
+.pagado i { font-size: 17px; }
 .pagado.si { background: var(--c-ok); border-color: var(--ok); color: var(--ok); }
-.pagado--auto { border-style: dashed; color: var(--text-2); border-color: var(--border-strong); }
+.pagado--auto { border-style: dashed; color: var(--text-2); }
 .item { grid-template-columns: auto minmax(0, 1fr) auto; }
-.item__pagado { grid-column: 1 / -1; }
-.item__pagado .pagado { width: 100%; }
-@media (max-width: 420px) {
-  .conpago { grid-template-columns: 1fr; }
-  .conpago .pagado { min-height: 44px; }
-}
+.item__pagado { grid-column: 2 / -1; }
 #proximos { padding-bottom: 84px; }
 @media (min-width: 1024px) { #proximos { padding-bottom: 0; } }
 
