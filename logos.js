@@ -56,6 +56,7 @@ const MARCAS = [
   [/rappi/, "rappi.com.mx"],
   [/smart ?fit/, "smartfit.com.mx"],
   [/oxxo/, "oxxo.com"],
+  [/metro|movilidad|transporte|trolebus|cablebus|\brtp\b/, "metro.cdmx.gob.mx"],
 ];
 
 /** Dominio del logo para un pago, o null. Usa p.sitio si lo pusiste. */

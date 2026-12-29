@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261229k";
-import { logoHTML } from "./logos.js?v=20261229k";
+import * as C from "./calc.js?v=20261229l";
+import { logoHTML } from "./logos.js?v=20261229l";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229k");
+    nube = await import("./nube.js?v=20261229l");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229k"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261229l"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229k"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261229l"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -250,6 +250,15 @@ function render() {
 }
 
 const colorTipo = (t) => (C.TIPOS[t] || C.TIPOS.otro).color;
+const LETRAS = ["D", "L", "M", "M", "J", "V", "S"];
+function textoDias(ds) {
+  const orden = [...ds].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const k = orden.join("");
+  if (k === "123456") return "de lunes a sábado";
+  if (k === "12345") return "de lunes a viernes";
+  if (k === "1234560") return "toda la semana";
+  return "(" + orden.map((d) => LETRAS[d]).join(" ") + ")";
+}
 function describir(p) {
   const f = C.FRECUENCIAS[p.frecuencia] || "";
   if (p.frecuencia === "mensual") return `${f}, día ${p.dia}`;
@@ -257,6 +266,7 @@ function describir(p) {
   if (p.frecuencia === "quincenal") return p.porNomina ? `${f}, por nómina` : `${f}, días ${p.dia} y ${p.dia2}`;
   if (p.frecuencia === "anual" && p.fecha) return `${f}, ${fCorta(p.fecha)}`;
   if (p.frecuencia === "unavez" && p.fecha) return `${f}, ${fCortaA(p.fecha)}`;
+  if (p.frecuencia === "diario") return `Cada día ${textoDias(C.diasDeSemana(p))}${p.monto != null && p.monto !== "" ? `, ${C.dinero(+p.monto)} al día` : ""}, junto por quincena`;
   if (p.frecuencia === "semanal" && (p.inicio || p.fecha)) return `${f}, los ${DIAS[C.fecha(p.inicio || p.fecha).getDay()]}`;
   return f;
 }
@@ -351,7 +361,7 @@ function filaPago(x) {
   const k = C.claveEstado(x.pago.id, x.fecha);
   return `<li class="conpago"><button class="fila ${x.pagado ? "hecho" : ""}" data-f="${x.fecha}" style="--c:${colorTipo(x.pago.tipo)}">
     ${logoHTML(x.pago)}
-    <span class="fila__txt"><b>${esc(x.pago.nombre)}</b><small>${fLarga(x.fecha)}${x.pago.porNomina ? " · por nómina" : ""}</small></span>
+    <span class="fila__txt"><b>${esc(x.pago.nombre)}</b><small>${fLarga(x.fecha)}${x.pago.porNomina ? " · por nómina" : ""}${x.dias != null ? ` · ${x.dias} días esta quincena` : ""}</small></span>
     <span class="fila__monto">${x.monto != null ? C.dinero(x.monto) : "<small>sin monto</small>"}</span>
   </button>${botonPagado(x, k, x.fecha)}</li>`;
 }
@@ -408,6 +418,7 @@ const PLANTILLAS = [
   { nombre: "Luz", tipo: "servicio", frecuencia: "bimestral", dia: 5 },
   { nombre: "Agua", tipo: "servicio", frecuencia: "bimestral", dia: 5 },
   { nombre: "Tarjeta de crédito", tipo: "tdc", frecuencia: "mensual", dia: 1 },
+  { nombre: "Transporte (metro)", tipo: "otro", frecuencia: "diario", diasSemana: [1, 2, 3, 4, 5, 6] },
   { nombre: "Fonacot", tipo: "deuda", frecuencia: "quincenal", porNomina: true },
   { nombre: "Préstamo por nómina", tipo: "deuda", frecuencia: "quincenal", porNomina: true },
   { nombre: "Préstamo personal", tipo: "deuda", frecuencia: "quincenal", dia: 5, dia2: 20 },
@@ -520,10 +531,10 @@ function pintarDia() {
   if (!items.length) h += `<p class="ayuda">${cob ? "No tienes pagos este día." : "No tienes pagos ni cobros este día."}</p>`;
   for (const x of items) {
     const k = C.claveEstado(x.pago.id, f);
-    const base = x.pago.monto != null && x.pago.monto !== "" ? +x.pago.monto : null;
+    const base = x.pago.monto != null && x.pago.monto !== "" ? +x.pago.monto * (x.dias ?? 1) : null;
     h += `<div class="item" style="--c:${colorTipo(x.pago.tipo)}">
       ${logoHTML(x.pago)}
-      <div class="item__txt" data-edit="${x.pago.id}"><b>${esc(x.pago.nombre)}</b><small>${esc(describir(x.pago))}${x.pago.porNomina ? (f <= hoy ? " · ya te lo descontaron" : " · te lo descuentan solo") : ""}${x.pago.nota ? " · " + esc(x.pago.nota) : ""}</small></div>
+      <div class="item__txt" data-edit="${x.pago.id}"><b>${esc(x.pago.nombre)}</b><small>${x.dias != null ? `${x.dias} días × ${C.dinero(+x.pago.monto || 0)} · ` : ""}${esc(describir(x.pago))}${x.pago.porNomina ? (f <= hoy ? " · ya te lo descontaron" : " · te lo descuentan solo") : ""}${x.pago.nota ? " · " + esc(x.pago.nota) : ""}</small></div>
       <div class="item__monto"><input type="number" step="0.01" min="0" inputmode="decimal" data-monto="${k}" value="${x.estado.monto ?? ""}" placeholder="${base != null ? base : "Monto"}" aria-label="Monto de ${esc(x.pago.nombre)} este día"><small>${x.estado.monto != null ? "monto de este día" : base != null ? "monto de siempre" : "sin monto"}</small></div>
       <div class="item__pagado">${botonPagado(x, k, f)}</div>
     </div>`;
@@ -590,6 +601,8 @@ function abrirPago(p, base = {}) {
   fp.fin.value = v.fin || "";
   fp.nota.value = v.nota || "";
   fp.sitio.value = v.sitio || "";
+  const ds = C.diasDeSemana(v);
+  $$('input[name="ds"]', fp).forEach((c) => (c.checked = ds.includes(+c.value)));
   $("#e-pago").textContent = "";
   const borrar = $("#pago-borrar");
   borrar.hidden = !p;
@@ -621,6 +634,10 @@ fp.addEventListener("submit", (ev) => {
   if (fr === "anual" || fr === "unavez") {
     if (!fp.fecha.value) return ($("#e-pago").textContent = "Elige la fecha.");
     p.fecha = fp.fecha.value;
+  }
+  if (fr === "diario") {
+    p.diasSemana = $$('input[name="ds"]:checked', fp).map((c) => +c.value);
+    if (!p.diasSemana.length) return ($("#e-pago").textContent = "Elige al menos un día de la semana.");
   }
   if (fr === "semanal") {
     if (!fp.inicioSem.value) return ($("#e-pago").textContent = "Elige la primera fecha.");

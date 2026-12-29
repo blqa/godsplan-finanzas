@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b0a0a'/%3E%3Cpath%20d='M28%2010h8v16h16v8H36v22h-8V34H12v-8h16z'%20fill='%23ef5058'/%3E%3C/svg%3E">
   <link rel="preload" href="letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  <link rel="stylesheet" href="styles.css?v=20261229k">
+  <link rel="stylesheet" href="styles.css?v=20261229l">
 </head>
 <body>
   <!-- Pantalla de entrada -->
@@ -157,6 +157,7 @@
           <option value="semanal">Cada semana</option>
           <option value="anual">Cada año</option>
           <option value="unavez">Una sola vez</option>
+          <option value="diario">Cada día (se junta por quincena)</option>
         </select>
       </label>
       <div class="dos" data-si="mensual bimestral quincenal">
@@ -167,6 +168,18 @@
       <label data-si="bimestral">Empieza en el mes<input name="desde" type="month"></label>
       <label data-si="anual unavez">Fecha<input name="fecha" type="date"></label>
       <label data-si="semanal">Primera vez<input name="inicioSem" type="date"></label>
+      <fieldset class="semana" data-si="diario">
+        <legend>¿Qué días? Pon arriba cuánto gastas al día y se suma por quincena.</legend>
+        <div class="semana__dias">
+          <label><input type="checkbox" name="ds" value="1"><span>L</span></label>
+          <label><input type="checkbox" name="ds" value="2"><span>M</span></label>
+          <label><input type="checkbox" name="ds" value="3"><span>M</span></label>
+          <label><input type="checkbox" name="ds" value="4"><span>J</span></label>
+          <label><input type="checkbox" name="ds" value="5"><span>V</span></label>
+          <label><input type="checkbox" name="ds" value="6"><span>S</span></label>
+          <label><input type="checkbox" name="ds" value="0"><span>D</span></label>
+        </div>
+      </fieldset>
       <details>
         <summary>Más opciones</summary>
         <div class="dos">
@@ -213,6 +226,6 @@
 
   <div class="aviso" id="aviso" role="status" hidden></div>
 
-  <script type="module" src="app.js?v=20261229k"></script>
+  <script type="module" src="app.js?v=20261229l"></script>
 </body>
 </html>

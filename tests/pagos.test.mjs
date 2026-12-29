@@ -72,3 +72,12 @@ test("importar cobros desde CSV", async () => {
   assert.equal(registros["2026-02-05"].nomina, 1200);
   assert.deepEqual(malos, [4]);
 });
+
+test("gasto diario se junta por quincena", () => {
+  const p = { id: "t", nombre: "Transporte", tipo: "otro", frecuencia: "diario", monto: 24, diasSemana: [1, 2, 3, 4, 5, 6] };
+  const state = { pagos: [p], estados: {}, cobros: { config: cfg, registros: {} } };
+  const xs = c.pagosEntre(state, "2027-01-01", "2027-01-31");
+  assert.deepEqual(xs.map((x) => x.fecha), ["2027-01-05", "2027-01-20"]);
+  assert.equal(xs[0].dias, 13);
+  assert.equal(xs[0].monto, 312);
+});

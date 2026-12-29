@@ -128,6 +128,7 @@ export const FRECUENCIAS = {
   semanal: "Cada semana",
   anual: "Cada año",
   unavez: "Una sola vez",
+  diario: "Cada día (se junta por quincena)",
 };
 
 export const TIPOS = {
@@ -189,8 +190,29 @@ export function fechasDePago(p, desde, hasta, cfgCobros) {
     case "unavez":
       if (p.fecha) out.push(p.fecha);
       break;
+    case "diario":
+      // Se junta en un solo gasto por quincena: cae el día del cobro
+      for (const c of cobrosEntre(desde, hasta, cfgCobros)) out.push(c.esperado);
+      break;
   }
   return [...new Set(out)].filter(dentro).sort();
+}
+
+/** Días de la semana (0=domingo … 6=sábado) en que aplica un gasto diario. */
+export const diasDeSemana = (p) => (Array.isArray(p?.diasSemana) && p.diasSemana.length ? p.diasSemana.map(Number) : [1, 2, 3, 4, 5, 6]);
+
+/** Para un gasto diario: cuántos días le tocan desde el cobro f hasta antes del siguiente cobro. */
+export function diasEnQuincena(p, f, cfgCobros) {
+  const sig = cobrosEntre(sumarDias(f, 1), sumarDias(f, 45), cfgCobros).find((c) => c.esperado > f);
+  const hasta = sig ? sumarDias(sig.esperado, -1) : sumarDias(f, 14);
+  const dias = diasDeSemana(p);
+  let n = 0;
+  for (let d = f; d <= hasta; d = sumarDias(d, 1)) {
+    if (p.inicio && d < p.inicio) continue;
+    if (p.fin && d > p.fin) continue;
+    if (dias.includes(fecha(d).getDay())) n++;
+  }
+  return n;
 }
 
 export const claveEstado = (id, f) => `${id}|${f}`;
@@ -202,8 +224,10 @@ export function pagosEntre(state, desde, hasta) {
   for (const p of state.pagos || []) {
     for (const f of fechasDePago(p, desde, hasta, cfg)) {
       const e = (state.estados || {})[claveEstado(p.id, f)] || {};
-      const monto = e.monto != null && e.monto !== "" ? +e.monto : p.monto != null && p.monto !== "" ? +p.monto : null;
-      out.push({ pago: p, fecha: f, monto, pagado: !!e.pagado || (!!p.porNomina && f <= hoyISO()), estado: e });
+      const dias = p.frecuencia === "diario" ? diasEnQuincena(p, f, cfg) : null;
+      const base = p.monto != null && p.monto !== "" ? +p.monto * (dias ?? 1) : null;
+      const monto = e.monto != null && e.monto !== "" ? +e.monto : base;
+      out.push({ pago: p, fecha: f, monto, dias, pagado: !!e.pagado || (!!p.porNomina && f <= hoyISO()), estado: e });
     }
   }
   return out.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.pago.nombre.localeCompare(b.pago.nombre)));
