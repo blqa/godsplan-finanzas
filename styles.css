@@ -316,3 +316,5 @@ img { max-width: 100%; }
   .conpago { grid-template-columns: 1fr; }
   .conpago .pagado { min-height: 44px; }
 }
+#proximos { padding-bottom: 84px; }
+@media (min-width: 1024px) { #proximos { padding-bottom: 0; } }
