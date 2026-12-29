@@ -91,7 +91,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229g");
+    nube = await import("./nube.js?v=20261229i");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -146,6 +146,8 @@ function entrarNube(user) {
   unsub = nube.escuchar(
     uid,
     (datos, meta) => {
+      // Si aún no contesta el servidor y la copia local no tiene nada, espera: no sobrescribas tu cuenta.
+      if (!datos && meta.fromCache) { estadoNube(navigator.onLine ? "Conectando con tu cuenta…" : "Sin internet: se guarda al volver"); return; }
       if (datos) {
         const d = normalizar(datos);
         if (d.actualizado >= (state.actualizado || 0)) {
@@ -153,7 +155,9 @@ function entrarNube(user) {
           try { localStorage.setItem(claveLS(uid), JSON.stringify(state)); } catch {}
           render();
         }
-        if (!meta.hasPendingWrites) estadoNube(meta.fromCache ? "Sin internet: se guarda al volver" : "☁︎ Guardado en tu cuenta");
+        if (meta.hasPendingWrites) estadoNube("Guardando…");
+        else if (!meta.fromCache) estadoNube("☁︎ Guardado en tu cuenta");
+        else estadoNube(navigator.onLine ? "Conectando con tu cuenta…" : "Sin internet: se guarda al volver");
       } else if (primera) {
         // Primera vez con esta cuenta: sube lo que tengas en este dispositivo
         const local = leerLS(null);
@@ -177,7 +181,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229g"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261229i"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -201,7 +205,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229g"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261229i"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 

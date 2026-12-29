@@ -58,6 +58,7 @@ const ref = (uid) => doc(db, "usuarios", uid);
 export function escuchar(uid, onDatos, onError) {
   return onSnapshot(
     ref(uid),
+    { includeMetadataChanges: true },
     (snap) => onDatos(snap.exists() ? snap.data().calendario || null : null, snap.metadata),
     onError
   );
