@@ -103,13 +103,14 @@ summary { cursor: pointer; font-size: 15px; font-weight: 600; padding: 6px 0 14p
 .mesnav h1 { font-size: clamp(24px, 6.6vw, 40px); font-weight: 800; font-stretch: 122%; letter-spacing: -.04em; line-height: 1; text-transform: capitalize; }
 .mesnav .chip { height: 44px; }
 
-.resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 18px; }
+.resumen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 6px 0 18px; }
 .dato { border-radius: var(--radius); padding: 12px 12px 13px; min-width: 0; background: var(--c-neutro); }
 .dato small { display: block; font-size: 13px; font-weight: 600; color: var(--tinta-2); margin-bottom: 6px; line-height: 1.2; }
 .dato b { display: block; font-size: clamp(18px, 5.2vw, 26px); font-weight: 800; font-stretch: 112%; letter-spacing: -.03em; line-height: 1.05; overflow-wrap: anywhere; }
 .dato em { display: block; font-style: normal; font-size: 12.5px; font-weight: 500; color: var(--tinta-2); margin-top: 6px; line-height: 1.25; }
 .dato.verde { background: var(--c-ok); }
 .dato.rojo { background: var(--c-danger); }
+.dato.azul { background: var(--c-quality); }
 
 /* ---------- Calendario ---------- */
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -283,4 +284,35 @@ dialog.hoja--cobro h2 { font-size: clamp(30px, 8.6vw, 40px); font-stretch: 122%;
 }
 @media (min-width: 1500px) {
   .dia { min-height: 132px; }
+}
+
+/* ---------- Teléfono: sin zoom ni arrastre de lado ---------- */
+html, body { overflow-x: hidden; max-width: 100%; overscroll-behavior-x: none; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, a, input, select, label, .dia { touch-action: manipulation; }
+input, select, textarea { font-size: max(16px, 1em); }
+img { max-width: 100%; }
+
+/* ---------- Logos ---------- */
+.logo { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #fff; border: 1px solid var(--border); overflow: hidden; }
+.logo img { width: 24px; height: 24px; object-fit: contain; }
+.logo--ico { background: var(--c, var(--tinta)); border-color: transparent; color: #fff; font-size: 19px; }
+.logo--mini { width: 16px; height: 16px; border-radius: 4px; border: 0; background: none; }
+.logo--mini img { width: 16px; height: 16px; }
+.logo--mini.logo--ico { font-size: 11px; background: var(--c, var(--tinta)); }
+.dia__lista em:has(.logo)::before { display: none; }
+
+/* ---------- Botón "Ya lo pagué" ---------- */
+.conpago { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.pagado { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.conpago .pagado { border-radius: var(--radius); }
+.pagado i { font-size: 18px; }
+.pagado.si { background: var(--c-ok); border-color: var(--ok); color: var(--ok); }
+.pagado--auto { border-style: dashed; color: var(--text-2); border-color: var(--border-strong); }
+.item { grid-template-columns: auto minmax(0, 1fr) auto; }
+.item__pagado { grid-column: 1 / -1; }
+.item__pagado .pagado { width: 100%; }
+@media (max-width: 420px) {
+  .conpago { grid-template-columns: 1fr; }
+  .conpago .pagado { min-height: 44px; }
 }

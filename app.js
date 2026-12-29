@@ -3,7 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261229i";
+import * as C from "./calc.js?v=20261229j";
+import { logoHTML } from "./logos.js?v=20261229j";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -91,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229i");
+    nube = await import("./nube.js?v=20261229j");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -181,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229i"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261229j"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -205,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229i"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261229j"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -265,10 +266,13 @@ function renderCal() {
   $("#t-mes").textContent = `${MESES[m]} ${y}`;
   const hoy = C.hoyISO();
   const r = C.resumenMes(state, y, m);
+  const queda = r.cobrado - r.pagado;
+  const cobroNota = r.cobrosSinRegistrar ? `${r.cobrosSinRegistrar} cobro${r.cobrosSinRegistrar > 1 ? "s" : ""} por anotar` : r.cobrosPorVenir ? `${r.cobrosPorVenir} cobro${r.cobrosPorVenir > 1 ? "s" : ""} por venir` : "lo que cobraste este mes";
   $("#resumen").innerHTML = `
-    <div class="dato"><small>Pagas este mes</small><b>${C.dinero(r.total)}</b>${r.sinMonto ? `<em>+ ${r.sinMonto} sin monto</em>` : ""}</div>
-    <div class="dato rojo"><small>Te falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>Ya pagaste ${C.dinero(r.pagado)}</em></div>
-    <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b>${r.cobrosSinRegistrar ? `<em>${r.cobrosSinRegistrar} cobro${r.cobrosSinRegistrar > 1 ? "s" : ""} por anotar</em>` : r.cobrosPorVenir ? `<em>${r.cobrosPorVenir} cobro${r.cobrosPorVenir > 1 ? "s" : ""} por venir</em>` : ""}</div>`;
+    <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b><em>${cobroNota}</em></div>
+    <div class="dato"><small>Ya pagaste</small><b>${C.dinero(r.pagado)}</b><em>lo que marcaste con "Ya lo pagué"</em></div>
+    <div class="dato azul"><small>Te queda</small><b>${C.dinero(queda)}</b><em>te cayó menos lo que ya pagaste</em></div>
+    <div class="dato rojo"><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>${r.sinMonto ? `+ ${r.sinMonto} sin monto · ` : ""}al final te quedaría ${C.dinero(queda - r.pendiente)}</em></div>`;
 
   // Rejilla: empieza en lunes
   const primero = new Date(y, m, 1);
@@ -301,7 +305,7 @@ function renderCal() {
     }
     const puntos = items.slice(0, 6).map((x) => `<i class="punto ${x.pagado ? "hecho" : ""}" style="--c:${colorTipo(x.pago.tipo)}"></i>`).join("");
     const etiqueta = `${fLarga(f)}${cob ? ", día de cobro" : ""}${items.length ? `, ${items.length} pago${items.length > 1 ? "s" : ""}` : ""}`;
-    const nombres = items.slice(0, 3).map((x) => `<em class="${x.pagado ? "hecho" : ""}" style="--c:${colorTipo(x.pago.tipo)}">${esc(x.pago.nombre)}</em>`).join("") + (items.length > 3 ? `<em class="mas">+${items.length - 3} más</em>` : "");
+    const nombres = items.slice(0, 3).map((x) => `<em class="${x.pagado ? "hecho" : ""}" style="--c:${colorTipo(x.pago.tipo)}">${logoHTML(x.pago, "logo--mini")}${esc(x.pago.nombre)}</em>`).join("") + (items.length > 3 ? `<em class="mas">+${items.length - 3} más</em>` : "");
     h += `<button class="${cls.join(" ")}" data-f="${f}" aria-label="${etiqueta}">
       <span class="dia__n">${d.getDate()}</span>
       ${items.length ? `<span class="puntos">${puntos}</span><span class="dia__lista" aria-hidden="true">${nombres}</span>` : ""}
@@ -320,20 +324,36 @@ function renderCal() {
   const desde = y === new Date().getFullYear() && m === new Date().getMonth() ? hoy : `${y}-${C.pad(m + 1)}-01`;
   const filas = [
     ...r.cobros.filter((c) => c.fecha >= desde || (!c.registro && !state.cobros.omitidos[c.clave])).map((c) => ({ f: c.fecha, cobro: c })),
-    ...r.pagos.filter((x) => x.fecha >= desde && !x.pagado).map((x) => ({ f: x.fecha, x })),
+    ...r.pagos.filter((x) => x.fecha >= desde || !x.pagado).map((x) => ({ f: x.fecha, x })),
   ].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.cobro ? -1 : 1));
   $("#proximos").innerHTML = filas.length
     ? filas.map((o) => (o.cobro ? filaCobro(o.cobro) : filaPago(o.x))).join("")
     : `<li class="vacio">${state.pagos.length ? "Nada pendiente en lo que queda del mes." : "Todavía no tienes pagos. Toca el botón de agregar para poner el primero."}</li>`;
   $$("#proximos [data-f]").forEach((b) => b.addEventListener("click", () => abrirDia(b.dataset.f)));
+  $$("#proximos [data-pagar]").forEach((b) => b.addEventListener("click", () => marcarPagado(b.dataset.pagar)));
+}
+
+/** Marca o desmarca un pago de una fecha como pagado. */
+function marcarPagado(k) {
+  const e = { ...(state.estados[k] || {}) };
+  e.pagado = !e.pagado;
+  if (!e.pagado && e.monto == null) delete state.estados[k];
+  else state.estados[k] = e;
+  guardar(e.pagado ? "Listo, lo marqué como pagado" : "Lo regresé a pendiente");
+}
+function botonPagado(x, k, f) {
+  const auto = x.pago.porNomina && f <= C.hoyISO();
+  if (auto) return `<span class="pagado pagado--auto"><i class="ph-bold ph-check"></i>Descontado</span>`;
+  return `<button class="pagado ${x.pagado ? "si" : ""}" data-pagar="${k}" aria-pressed="${x.pagado}"><i class="ph-bold ${x.pagado ? "ph-check-circle" : "ph-circle"}"></i>${x.pagado ? "Pagado" : "Ya lo pagué"}</button>`;
 }
 
 function filaPago(x) {
-  return `<li><button class="fila ${x.pagado ? "hecho" : ""}" data-f="${x.fecha}" style="--c:${colorTipo(x.pago.tipo)}">
-    <i class="fila__marca"></i>
+  const k = C.claveEstado(x.pago.id, x.fecha);
+  return `<li class="conpago"><button class="fila ${x.pagado ? "hecho" : ""}" data-f="${x.fecha}" style="--c:${colorTipo(x.pago.tipo)}">
+    ${logoHTML(x.pago)}
     <span class="fila__txt"><b>${esc(x.pago.nombre)}</b><small>${fLarga(x.fecha)}${x.pago.porNomina ? " · por nómina" : ""}</small></span>
     <span class="fila__monto">${x.monto != null ? C.dinero(x.monto) : "<small>sin monto</small>"}</span>
-  </button></li>`;
+  </button>${botonPagado(x, k, x.fecha)}</li>`;
 }
 function filaCobro(c, abrirCobro = false) {
   const t = C.totalRegistro(c.registro);
@@ -364,7 +384,7 @@ function renderPagos() {
       const faltan = C.pagosQueFaltan(p, cfg, hoy);
       const extra = [describir(p), prox ? `próximo ${fCorta(prox)}` : "sin fechas próximas", faltan != null ? `faltan ${faltan}` : ""].filter(Boolean).join(" · ");
       h += `<li><button class="fila" data-id="${p.id}" style="--c:${info.color}">
-        <i class="fila__marca"></i>
+        ${logoHTML(p)}
         <span class="fila__txt"><b>${esc(p.nombre)}</b><small>${esc(extra)}</small></span>
         <span class="fila__monto">${p.monto != null && p.monto !== "" ? C.dinero(+p.monto) : "<small>sin monto</small>"}</span>
       </button></li>`;
@@ -502,23 +522,16 @@ function pintarDia() {
     const k = C.claveEstado(x.pago.id, f);
     const base = x.pago.monto != null && x.pago.monto !== "" ? +x.pago.monto : null;
     h += `<div class="item" style="--c:${colorTipo(x.pago.tipo)}">
-      <button class="tic ${x.pagado ? "si" : ""}" data-tic="${k}" aria-label="${x.pagado ? "Marcar como no pagado" : "Marcar como pagado"}" ${x.pago.porNomina && f <= hoy ? "disabled" : ""}>✓</button>
+      ${logoHTML(x.pago)}
       <div class="item__txt" data-edit="${x.pago.id}"><b>${esc(x.pago.nombre)}</b><small>${esc(describir(x.pago))}${x.pago.porNomina ? (f <= hoy ? " · ya te lo descontaron" : " · te lo descuentan solo") : ""}${x.pago.nota ? " · " + esc(x.pago.nota) : ""}</small></div>
       <div class="item__monto"><input type="number" step="0.01" min="0" inputmode="decimal" data-monto="${k}" value="${x.estado.monto ?? ""}" placeholder="${base != null ? base : "Monto"}" aria-label="Monto de ${esc(x.pago.nombre)} este día"><small>${x.estado.monto != null ? "monto de este día" : base != null ? "monto de siempre" : "sin monto"}</small></div>
+      <div class="item__pagado">${botonPagado(x, k, f)}</div>
     </div>`;
   }
   $("#dia-cuerpo").innerHTML = h;
   $$("#dia-cuerpo [data-cobro]").forEach((b) => b.addEventListener("click", () => { $("#d-dia").close(); abrirCobro(b.dataset.cobro); }));
-  $$("#dia-cuerpo [data-tic]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const k = b.dataset.tic;
-      const e = { ...(state.estados[k] || {}) };
-      e.pagado = !e.pagado;
-      if (!e.pagado && e.monto == null) delete state.estados[k];
-      else state.estados[k] = e;
-      guardar(e.pagado ? "Marcado como pagado" : "Marcado como pendiente");
-      pintarDia();
-    })
+  $$("#dia-cuerpo [data-pagar]").forEach((b) =>
+    b.addEventListener("click", () => { marcarPagado(b.dataset.pagar); pintarDia(); })
   );
   $$("#dia-cuerpo [data-monto]").forEach((i) =>
     i.addEventListener("change", () => {
@@ -576,12 +589,13 @@ function abrirPago(p, base = {}) {
   fp.inicio.value = v.frecuencia === "semanal" ? "" : v.inicio || "";
   fp.fin.value = v.fin || "";
   fp.nota.value = v.nota || "";
+  fp.sitio.value = v.sitio || "";
   $("#e-pago").textContent = "";
   const borrar = $("#pago-borrar");
   borrar.hidden = !p;
   borrar.textContent = "Borrar pago";
   borrar.dataset.seguro = "";
-  fp.querySelector("details").open = !!(v.inicio || v.fin || v.nota);
+  fp.querySelector("details").open = !!(v.inicio || v.fin || v.nota || v.sitio);
   visibles();
   $("#d-pago").showModal();
   if (!p) setTimeout(() => (v.nombre ? fp.monto : fp.nombre).focus(), 50);
@@ -596,6 +610,7 @@ fp.addEventListener("submit", (ev) => {
     monto: num(fp.monto.value),
     frecuencia: fr,
     nota: fp.nota.value.trim() || null,
+    sitio: fp.sitio.value.trim() || null,
     fin: fp.fin.value || null,
     inicio: fp.inicio.value || null,
   };
