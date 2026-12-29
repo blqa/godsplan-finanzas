@@ -761,7 +761,7 @@ function ponerMenu(chico) {
   b.setAttribute("aria-label", t);
   b.title = t;
   b.querySelector(".tabs__txt").textContent = t;
-  $$(".tabs button[data-tab]").forEach((x) => (x.title = chico ? x.textContent.trim() : ""));
+  $$(".tabs button[data-tab]").forEach((x) => { const n = x.querySelector(".tabs__txt").textContent; x.title = chico ? n : ""; if (chico) x.setAttribute("aria-label", n); else x.removeAttribute("aria-label"); });
 }
 ponerMenu(localStorage.getItem("gp-pagos:menu") === "chico");
 $("#b-plegar").addEventListener("click", () => {
