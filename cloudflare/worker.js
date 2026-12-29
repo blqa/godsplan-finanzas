@@ -14,7 +14,8 @@ export default {
     if (ruta.endsWith("/")) ruta += "index.html";
     if (ruta.includes("..") || /\/(\.|tests\/|README|firebase\.json|firestore\.rules|package\.json|cloudflare\/)/.test(ruta)) return new Response("No encontrado", { status: 404 });
     let ext = (ruta.split("/").pop().split(".")[1] ? ruta.split(".").pop() : "").toLowerCase();
-    if (!ext) { ruta += "/index.html"; ext = "html"; }
+    // Una carpeta sin "/" al final (ej. /presupuesto) se manda a /presupuesto/ para que sus rutas relativas funcionen
+    if (!ext) { url.pathname += "/"; return Response.redirect(url.toString(), 301); }
     const res = await traer(ruta);
     if (!res.ok) {
       if (ext === "html") { const idx = await traer("/index.html"); return new Response(idx.body, { status: 200, headers: cabeceras("html", "/index.html") }); }
@@ -26,7 +27,7 @@ export default {
 function cabeceras(ext, ruta) {
   const h = new Headers();
   h.set("Content-Type", TIPOS[ext] || "application/octet-stream");
-  h.set("Cache-Control", ruta.startsWith("/icons/") ? "public, max-age=86400" : "no-cache");
+  h.set("Cache-Control", /\/(icons|letras)\//.test(ruta) ? "public, max-age=86400" : "no-cache");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   return h;
