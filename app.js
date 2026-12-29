@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261229m";
-import { logoHTML } from "./logos.js?v=20261229m";
+import * as C from "./calc.js?v=20261229n";
+import { logoHTML } from "./logos.js?v=20261229n";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229m");
+    nube = await import("./nube.js?v=20261229n");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229m"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261229n"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,16 +206,16 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229m"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261229n"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
 // ---------------- Pestañas y mes ----------------
 let tab = "cal";
-$$(".tabs button").forEach((b) =>
+$$(".tabs button[data-tab]").forEach((b) =>
   b.addEventListener("click", () => {
     tab = b.dataset.tab;
-    $$(".tabs button").forEach((x) => x.classList.toggle("activo", x === b));
+    $$(".tabs button[data-tab]").forEach((x) => x.classList.toggle("activo", x === b));
     $$(".tab").forEach((s) => (s.hidden = s.id !== "tab-" + tab));
     $("#mesnav").hidden = tab !== "cal";
     $("#b-nuevo").hidden = !(tab === "cal" || tab === "pagos");
@@ -396,7 +396,7 @@ function renderPagos() {
       h += `<li><button class="fila" data-id="${p.id}" style="--c:${info.color}">
         ${logoHTML(p)}
         <span class="fila__txt"><b>${esc(p.nombre)}</b><small>${esc(extra)}</small></span>
-        <span class="fila__monto">${p.monto != null && p.monto !== "" ? C.dinero(+p.monto) : "<small>sin monto</small>"}</span>
+        <span class="fila__monto">${p.monto != null && p.monto !== "" ? C.dinero(+p.monto) + (p.frecuencia === "diario" ? "<small> al día</small>" : "") : "<small>sin monto</small>"}</span>
       </button></li>`;
     }
     h += `</ul>`;
@@ -752,3 +752,20 @@ document.addEventListener("visibilitychange", () => {
 });
 
 iniciar();
+
+// ---------- Menú de la izquierda (PC): se puede contraer y se acuerda ----------
+function ponerMenu(chico) {
+  document.documentElement.classList.toggle("menu-chico", chico);
+  const b = $("#b-plegar");
+  const t = chico ? "Expandir menú" : "Contraer menú";
+  b.setAttribute("aria-label", t);
+  b.title = t;
+  b.querySelector(".tabs__txt").textContent = t;
+  $$(".tabs button[data-tab]").forEach((x) => (x.title = chico ? x.textContent.trim() : ""));
+}
+ponerMenu(localStorage.getItem("gp-pagos:menu") === "chico");
+$("#b-plegar").addEventListener("click", () => {
+  const chico = !document.documentElement.classList.contains("menu-chico");
+  try { localStorage.setItem("gp-pagos:menu", chico ? "chico" : "grande"); } catch {}
+  ponerMenu(chico);
+});

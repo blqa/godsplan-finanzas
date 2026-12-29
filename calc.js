@@ -256,7 +256,7 @@ export function resumenMes(state, y, m) {
 }
 
 export const dinero = (n) =>
-  n == null || isNaN(n) ? "—" : "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  n == null || isNaN(n) ? "—" : (n < 0 ? "-$" : "$") + Math.abs(Number(n)).toLocaleString("es-MX", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
 // ---------------- Importar cobros desde CSV ----------------
 // Columnas (con encabezado): periodo_inicio, periodo_fin, fecha_pago, neto, nota

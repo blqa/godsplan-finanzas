@@ -325,3 +325,20 @@ img { max-width: 100%; }
 .semana__dias input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
 .semana__dias span { display: grid; place-items: center; height: 46px; border-radius: 12px; border: 2px solid var(--border-strong); font-size: 16px; font-weight: 800; background: var(--papel); }
 .semana__dias input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+
+/* ---------- Menú contraíble (solo PC) ---------- */
+.tabs__plegar { display: none; }
+@media (min-width: 1024px) {
+  .tabs__plegar { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; margin-top: auto; border-radius: var(--radius); font-size: 14px; font-weight: 600; color: var(--text-2); }
+  .tabs__plegar i { font-size: 20px; }
+  .tabs__plegar:hover { background: var(--surface-3); color: var(--tinta); }
+  .app, .tabs, .fab { transition: width .2s, margin .2s; }
+  .menu-chico .app { margin-left: 80px; }
+  .menu-chico .tabs { width: 80px; padding-left: 12px; padding-right: 12px; }
+  .menu-chico .tabs .tabs__txt { display: none; }
+  .menu-chico .tabs__marca { padding: 0 0 26px; justify-content: center; }
+  .menu-chico .tabs button { justify-content: center; padding: 0; }
+  .menu-chico .tabs__plegar i { transform: scaleX(-1); }
+  .menu-chico .fab { width: 56px; height: 56px; left: 12px; border-radius: 99px; }
+  .menu-chico .fab span { display: none; }
+}
