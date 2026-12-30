@@ -23,7 +23,7 @@ const MARCAS = [
   [/cloudflare/, "cloudflare.com"],
   [/vercel/, "vercel.com"],
   [/godaddy/, "godaddy.com"],
-  [/at ?& ?t|\batt\b/, "att.com.mx"],
+  [/at ?& ?t|\batt\b/, "att.com"],
   [/telcel/, "telcel.com"],
   [/movistar/, "movistar.com.mx"],
   [/bait\b/, "bait.com.mx"],
