@@ -81,3 +81,18 @@ test("gasto diario se junta por quincena", () => {
   assert.equal(xs[0].dias, 13);
   assert.equal(xs[0].monto, 312);
 });
+
+test("pago quincenal en días de cobro se recorre y no se marca solo", () => {
+  const p = { id: "c", nombre: "Préstamo", tipo: "deuda", frecuencia: "quincenal", alCobro: true, monto: 100, inicio: "2027-01-05", fin: "2027-05-05" };
+  const state = { pagos: [p], estados: {}, cobros: { config: cfg, registros: {} } };
+  const xs = c.pagosEntre(state, "2027-01-01", "2027-06-30");
+  assert.deepEqual(xs.map((x) => x.fecha), ["2027-01-05", "2027-01-20", "2027-02-05", "2027-02-22", "2027-03-05", "2027-03-22", "2027-04-05", "2027-04-20", "2027-05-05"]);
+  assert.equal(xs.every((x) => !x.pagado), true);
+});
+
+test("leer lista de pagos para agregar", () => {
+  const xs = c.leerPagosJSON(JSON.stringify({ tipo: "gp-pagos", pagos: [{ nombre: "X", tipo: "raro", frecuencia: "mensual", dia: 3, otro: 1 }, { nombre: "", frecuencia: "mensual" }] }));
+  assert.equal(xs.length, 1);
+  assert.equal(xs[0].tipo, "otro");
+  assert.equal(xs[0].otro, undefined);
+});

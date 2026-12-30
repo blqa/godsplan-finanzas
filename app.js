@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261229p";
-import { logoHTML } from "./logos.js?v=20261229p";
+import * as C from "./calc.js?v=20261230a";
+import { logoHTML } from "./logos.js?v=20261230a";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261229p");
+    nube = await import("./nube.js?v=20261230a");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261229p"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261230a"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261229p"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261230a"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -263,7 +263,7 @@ function describir(p) {
   const f = C.FRECUENCIAS[p.frecuencia] || "";
   if (p.frecuencia === "mensual") return `${f}, día ${p.dia}`;
   if (p.frecuencia === "bimestral") return `${f}, día ${p.dia}` + (p.desde ? `, desde ${MESES_C[+p.desde.slice(5) - 1]} ${p.desde.slice(0, 4)}` : "");
-  if (p.frecuencia === "quincenal") return p.porNomina ? `${f}, por nómina` : `${f}, días ${p.dia} y ${p.dia2}`;
+  if (p.frecuencia === "quincenal") return p.porNomina ? `${f}, por nómina` : p.alCobro ? `${f}, en tus días de cobro` : `${f}, días ${p.dia} y ${p.dia2}`;
   if (p.frecuencia === "anual" && p.fecha) return `${f}, ${fCorta(p.fecha)}`;
   if (p.frecuencia === "unavez" && p.fecha) return `${f}, ${fCortaA(p.fecha)}`;
   if (p.frecuencia === "diario") return `Cada día ${textoDias(C.diasDeSemana(p))}${p.monto != null && p.monto !== "" ? `, ${C.dinero(+p.monto)} al día` : ""}, junto por quincena`;
@@ -492,7 +492,23 @@ $("#i-cobros").addEventListener("change", async (ev) => {
   ev.target.value = "";
   if (!file) return;
   try {
-    const { registros, malos } = C.leerCobrosCSV(await file.text(), state.cobros.config);
+    const texto = await file.text();
+    if (texto.trim().startsWith("{")) {
+      // Lista de pagos para agregar: no borra ni cambia los que ya tienes
+      const nuevos = C.leerPagosJSON(texto);
+      const ya = new Set(state.pagos.map((p) => p.id));
+      const nombres = new Set(state.pagos.map((p) => p.nombre.trim().toLowerCase()));
+      let n = 0, rep = 0;
+      for (const p of nuevos) {
+        if ((p.id && ya.has(p.id)) || nombres.has(p.nombre.trim().toLowerCase())) { rep++; continue; }
+        state.pagos.push({ ...p, id: p.id || nuevoId() });
+        n++;
+      }
+      if (!n) { aviso(rep ? "Esos pagos ya los tenías." : "No encontré pagos en ese archivo."); return; }
+      guardar(`Agregué ${n} pago${n === 1 ? "" : "s"}${rep ? ` (${rep} ya los tenías)` : ""}`);
+      return;
+    }
+    const { registros, malos } = C.leerCobrosCSV(texto, state.cobros.config);
     const n = Object.keys(registros).length;
     if (!n) { aviso("No encontré cobros en ese archivo."); return; }
     for (const [k, r] of Object.entries(registros)) {
@@ -570,7 +586,7 @@ let editando = null;
 const fp = $("#f-pago");
 function visibles() {
   const fr = fp.frecuencia.value;
-  const nom = fr === "quincenal" && fp.porNomina.checked;
+  const nom = fr === "quincenal" && (fp.porNomina.checked || fp.alCobro.checked);
   $$("[data-si]", fp).forEach((el) => {
     let ver = el.dataset.si.split(" ").includes(fr);
     if (ver && nom && el.hasAttribute("data-no-nomina")) ver = false;
@@ -581,7 +597,8 @@ function visibles() {
   if (fila) fila.hidden = $$("label", fila).every((l) => l.hidden);
 }
 fp.frecuencia.addEventListener("change", visibles);
-fp.porNomina.addEventListener("change", visibles);
+fp.porNomina.addEventListener("change", () => { if (fp.porNomina.checked) fp.alCobro.checked = false; visibles(); });
+fp.alCobro.addEventListener("change", () => { if (fp.alCobro.checked) fp.porNomina.checked = false; visibles(); });
 function abrirPago(p, base = {}) {
   editando = p || null;
   const v = p || { tipo: "otro", frecuencia: "mensual", dia: 5, ...base };
@@ -594,6 +611,7 @@ function abrirPago(p, base = {}) {
   fp.dia.value = v.dia ?? 5;
   fp.dia2.value = v.dia2 ?? 20;
   fp.porNomina.checked = !!v.porNomina;
+  fp.alCobro.checked = !v.porNomina && !!v.alCobro;
   fp.desde.value = v.desde || (v.frecuencia === "bimestral" ? C.mesDe(C.hoyISO()) : "");
   fp.fecha.value = v.fecha || "";
   fp.inicioSem.value = v.frecuencia === "semanal" ? v.inicio || v.fecha || "" : v.fecha || "";
@@ -629,7 +647,7 @@ fp.addEventListener("submit", (ev) => {
   };
   if (!p.nombre) return ($("#e-pago").textContent = "Ponle un nombre.");
   if (["mensual", "bimestral", "quincenal"].includes(fr)) p.dia = Math.max(1, Math.min(31, +fp.dia.value || 1));
-  if (fr === "quincenal") { p.porNomina = fp.porNomina.checked; p.dia2 = Math.max(1, Math.min(31, +fp.dia2.value || 20)); }
+  if (fr === "quincenal") { p.porNomina = fp.porNomina.checked; p.alCobro = !p.porNomina && fp.alCobro.checked; p.dia2 = Math.max(1, Math.min(31, +fp.dia2.value || 20)); }
   if (fr === "bimestral") p.desde = fp.desde.value || C.mesDe(C.hoyISO());
   if (fr === "anual" || fr === "unavez") {
     if (!fp.fecha.value) return ($("#e-pago").textContent = "Elige la fecha.");

@@ -166,7 +166,7 @@ export function fechasDePago(p, desde, hasta, cfgCobros) {
       break;
     }
     case "quincenal": {
-      if (p.porNomina) {
+      if (p.porNomina || p.alCobro) {
         // Se descuenta solo, el mismo día que te cae la quincena
         for (const c of cobrosEntre(desde, hasta, cfgCobros)) out.push(c.esperado);
       } else {
@@ -196,6 +196,23 @@ export function fechasDePago(p, desde, hasta, cfgCobros) {
       break;
   }
   return [...new Set(out)].filter(dentro).sort();
+}
+
+const CAMPOS_PAGO = ["id", "nombre", "tipo", "monto", "frecuencia", "dia", "dia2", "desde", "fecha", "inicio", "fin", "porNomina", "alCobro", "diasSemana", "nota", "sitio"];
+
+/** Lee un archivo de pagos para agregar ({ tipo: "gp-pagos", pagos: [...] }). Solo deja los campos que la app usa. */
+export function leerPagosJSON(texto) {
+  const d = JSON.parse(texto);
+  if (!d || d.tipo !== "gp-pagos" || !Array.isArray(d.pagos)) throw new Error("Ese archivo no es una lista de pagos.");
+  return d.pagos
+    .filter((x) => x && typeof x.nombre === "string" && x.nombre.trim() && FRECUENCIAS[x.frecuencia])
+    .map((x) => {
+      const o = {};
+      for (const k of CAMPOS_PAGO) if (x[k] !== undefined && x[k] !== null && x[k] !== "") o[k] = x[k];
+      o.nombre = String(o.nombre).slice(0, 60);
+      if (!TIPOS[o.tipo]) o.tipo = "otro";
+      return o;
+    });
 }
 
 /** Días de la semana (0=domingo … 6=sábado) en que aplica un gasto diario. */
