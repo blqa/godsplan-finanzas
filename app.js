@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261230d";
-import { logoHTML } from "./logos.js?v=20261230d";
+import * as C from "./calc.js?v=20261230f";
+import { logoHTML } from "./logos.js?v=20261230f";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +18,8 @@ const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "
 const fLarga = (s) => { const d = C.fecha(s); return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
 const fCorta = (s) => { const d = C.fecha(s); return `${d.getDate()} ${MESES_C[d.getMonth()]}`; };
 const fCortaA = (s) => { const d = C.fecha(s); return `${d.getDate()} ${MESES_C[d.getMonth()]} ${d.getFullYear()}`; };
-const corto = (n) => (n >= 10000 ? "$" + (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(".0", "") + "k" : C.dinero(Math.round(n)));
+const angosto = () => matchMedia("(max-width: 639px)").matches;
+const corto = (n) => (n >= (angosto() ? 1000 : 10000) ? "$" + (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(".0", "") + "k" : C.dinero(Math.round(n)));
 
 // ---------------- Estado ----------------
 let nube = null; // módulo nube.js (se carga solo si usas cuenta)
@@ -92,7 +93,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261230d");
+    nube = await import("./nube.js?v=20261230f");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +183,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261230d"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261230f"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +207,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261230d"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261230f"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -278,12 +279,30 @@ function renderCal() {
   const r = C.resumenMes(state, y, m);
   const queda = r.cobrado - r.pagado;
   const cobroNota = r.cobrosSinRegistrar ? `${r.cobrosSinRegistrar} cobro${r.cobrosSinRegistrar > 1 ? "s" : ""} por anotar` : r.cobrosPorVenir ? `${r.cobrosPorVenir} cobro${r.cobrosPorVenir > 1 ? "s" : ""} por venir` : "lo que cobraste este mes";
+  const final = queda - r.pendiente;
+  const base = Math.max(r.cobrado, r.pagado + r.pendiente, 1);
+  const pPag = Math.min(100, (r.pagado / base) * 100);
+  const pPen = Math.min(100 - pPag, (r.pendiente / base) * 100);
+  const sin = (n) => C.dinero(Math.round(n));
   $("#resumen").innerHTML = `
+    <div class="hero">
+      <div class="hero__top"><small>Te queda en ${MESES[m]}</small>${r.nomina ? `<span class="hero__chip">ya sin ${sin(r.nomina)} de nómina</span>` : ""}</div>
+      <b class="hero__monto">${C.dinero(queda)}</b>
+      <span class="hero__barra" role="img" aria-label="De lo que te cayó, ${Math.round(pPag)}% ya lo pagaste y ${Math.round(pPen)}% falta por pagar"><i class="pag" style="width:${pPag}%"></i><i class="pen" style="width:${pPen}%"></i></span>
+      <span class="hero__ley"><span><i class="pag"></i>Pagado</span><span><i class="pen"></i>Por pagar</span><span class="hero__final">Al final: <b>${C.dinero(final)}</b></span></span>
+      <div class="hero__stats">
+        <div><small>Te cayó</small><b>${sin(r.cobrado)}</b></div>
+        <div><small>Ya pagaste</small><b>${sin(r.pagado)}</b></div>
+        <div><small>Falta pagar</small><b>${sin(r.pendiente)}</b>${r.sinMonto ? `<em>+${r.sinMonto} sin monto</em>` : ""}</div>
+      </div>
+      ${r.cobrosSinRegistrar ? `<p class="hero__nota">${cobroNota}</p>` : ""}
+    </div>
     <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b><em>${cobroNota}${r.nomina ? ` · ya sin ${C.dinero(r.nomina)} que te descuentan de nómina` : ""}</em></div>
     <div class="dato"><small>Ya pagaste</small><b>${C.dinero(r.pagado)}</b><em>lo que marcaste con "Ya lo pagué"</em></div>
     <div class="dato azul"><small>Te queda</small><b>${C.dinero(queda)}</b><em>te cayó menos lo que ya pagaste</em></div>
     <div class="dato rojo"><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>${r.sinMonto ? `+ ${r.sinMonto} sin monto · ` : ""}al final te quedaría ${C.dinero(queda - r.pendiente)}</em></div>
-    <p class="resumen__nota">Al final te quedaría <b>${C.dinero(queda - r.pendiente)}</b>${r.sinMonto ? ` · ${r.sinMonto} sin monto` : ""}${r.nomina ? ` · ya sin ${C.dinero(r.nomina)} de nómina` : ""}</p>`;
+    <button class="btn-estado" id="b-estado"><i class="ph-bold ph-file-text"></i>Estado de cuenta de ${MESES[m]}<i class="ph-bold ph-caret-right"></i></button>`;
+  $("#b-estado").addEventListener("click", () => estadoDeCuenta(y, m));
 
   // Rejilla: empieza en lunes
   const primero = new Date(y, m, 1);
@@ -378,6 +397,52 @@ function filaCobro(c, abrirCobro = false) {
     <span class="fila__txt"><b>Cobro · ${fLarga(c.fecha)}</b><small>${esc(detalle)}</small></span>
     <span class="fila__monto">${c.registro ? "+" + C.dinero(t) : omitido ? "—" : falta ? "¿?" : "<small>próximo</small>"}</span>
   </button></li>`;
+}
+
+function estadoDeCuenta(y, m) {
+  const desde = C.iso(new Date(y, m, 1));
+  const hasta = C.iso(new Date(y, m + 1, 0));
+  const r = C.resumenMes(state, y, m);
+  const queda = r.cobrado - r.pagado;
+  const hoy = C.hoyISO();
+  const cobros = C.cobrosEntre(desde, hasta, state.cobros.config, state.cobros.registros);
+  const pagos = C.pagosEntre(state, desde, hasta);
+  const fila = (a, b, c, d = "") => `<tr${d ? ` class="${d}"` : ""}><td>${a}</td><td>${b}</td><td class="num">${c}</td></tr>`;
+  const fc = (f) => fCortaA(f);
+  const tCob = cobros.map((c) => fila(fc(c.fecha), c.registro ? "Cobro" : c.fecha <= hoy ? "Cobro (sin anotar)" : "Cobro esperado", c.registro ? C.dinero(C.totalRegistro(c.registro)) : "—")).join("");
+  const est = (x) => (x.pago.porNomina ? "Por nómina" : x.pagado ? "Pagado" : x.fecha < hoy ? "Vencido" : "Pendiente");
+  const tPag = pagos.map((x) => `<tr class="${x.pagado ? "si" : ""}"><td>${fc(x.fecha)}</td><td>${esc(x.pago.nombre)}${x.dias ? ` <small>(${x.dias} días)</small>` : ""}</td><td>${est(x)}</td><td class="num">${x.monto == null ? "sin monto" : C.dinero(x.monto)}</td></tr>`).join("");
+  const deudas = state.pagos.filter((p) => p.tipo === "deuda" && (p.fin || p.total)).map((p) => {
+    const a = C.avanceDeuda(state, p, hoy);
+    return `<tr><td>${esc(p.nombre)}</td><td class="num">${a.avance != null ? Math.round(a.avance * 100) + "%" : "—"}</td><td class="num">${C.dinero(a.falta)}</td><td>${a.ultimo && !a.sinFin ? fc(a.ultimo) : "—"}</td></tr>`;
+  }).join("");
+  const ahora = new Date();
+  let el = $("#estado");
+  if (!el) { el = document.createElement("div"); el.id = "estado"; el.className = "estado"; document.body.append(el); }
+  el.innerHTML = `
+    <div class="estado__acciones"><button class="btn btn--pri" id="e-pdf"><i class="ph-bold ph-download-simple"></i>Guardar PDF</button><button class="btn" id="e-cerrar">Cerrar</button></div>
+    <article class="estado__hoja">
+      <header class="estado__cab"><span class="rayas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><div><h1>Estado de cuenta</h1><p>${MESES[m]} ${y} · del 1 al ${C.diasDelMes(y, m)} de ${MESES[m]}</p></div></header>
+      <section class="estado__res">
+        <div><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b></div>
+        <div><small>Ya pagaste</small><b>${C.dinero(r.pagado)}</b></div>
+        <div><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b></div>
+        <div class="fuerte"><small>Al final te quedaría</small><b>${C.dinero(queda - r.pendiente)}</b></div>
+      </section>
+      ${r.nomina ? `<p class="estado__nota">Lo que te cayó ya viene sin ${C.dinero(r.nomina)} que te descontaron de nómina.</p>` : ""}
+      <h2>Cobros</h2>
+      <table><thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${tCob || fila("—", "Sin cobros este mes", "—")}</tbody></table>
+      <h2>Pagos</h2>
+      <table><thead><tr><th>Fecha</th><th>Concepto</th><th>Estado</th><th class="num">Monto</th></tr></thead><tbody>${tPag || `<tr><td colspan="4">Sin pagos este mes</td></tr>`}</tbody></table>
+      ${deudas ? `<h2>Deudas</h2><table><thead><tr><th>Deuda</th><th class="num">Llevas</th><th class="num">Te falta</th><th>Terminas</th></tr></thead><tbody>${deudas}</tbody></table>` : ""}
+      <p class="estado__pie">Hecho el ${ahora.getDate()} de ${MESES[ahora.getMonth()]} de ${ahora.getFullYear()} con Mis pagos · God's Plan</p>
+    </article>`;
+  el.hidden = false;
+  document.body.classList.add("con-estado");
+  const titulo = document.title;
+  $("#e-pdf").onclick = () => { document.title = `Estado de cuenta ${MESES[m]} ${y}`; window.print(); setTimeout(() => (document.title = titulo), 800); };
+  $("#e-cerrar").onclick = () => { el.hidden = true; document.body.classList.remove("con-estado"); };
+  el.scrollTop = 0;
 }
 
 function tarjetaDeudas(hoy) {

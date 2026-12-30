@@ -372,14 +372,118 @@ img { max-width: 100%; }
 .barra--grande { height: 12px; }
 .barra--grande i { background: var(--ok); }
 
-/* ---------- Resumen compacto en el teléfono ---------- */
-.resumen__nota { display: none; }
+/* ---------- Tarjeta principal (teléfono) ---------- */
+.hero { display: none; }
 @media (max-width: 1023px) {
-  .resumen { gap: 6px; margin: 2px 0 12px; }
-  .dato { padding: 9px 12px 10px; }
-  .dato small { font-size: 12px; margin-bottom: 3px; }
-  .dato b { font-size: clamp(17px, 4.8vw, 21px); }
-  .dato em { display: none; }
-  .resumen__nota { display: block; grid-column: 1 / -1; margin: 2px 2px 0; font-size: 13px; color: var(--tinta-2); line-height: 1.3; }
-  .resumen__nota b { color: var(--tinta); font-weight: 700; }
+  .resumen { display: block; margin: 4px 0 16px; }
+  .resumen .dato { display: none; }
+  .hero {
+    display: grid; gap: 10px; padding: 18px 18px 16px; border-radius: 26px; color: #fff;
+    background: radial-gradient(120% 90% at 100% 0%, rgb(205 243 224 / .28), transparent 55%), linear-gradient(160deg, #1b1f1e, #000 70%);
+  }
+  .hero__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; }
+  .hero__top small { font-size: 14px; font-weight: 600; color: rgb(255 255 255 / .72); }
+  .hero__chip { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: rgb(255 255 255 / .12); color: rgb(255 255 255 / .85); }
+  .hero__monto { font-size: clamp(34px, 10vw, 44px); font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero__barra { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: rgb(255 255 255 / .14); }
+  .hero__barra i { display: block; height: 100%; }
+  .hero__barra i.pag, .hero__ley i.pag { background: #8be3b6; }
+  .hero__barra i.pen, .hero__ley i.pen { background: #ff8f8a; }
+  .hero__ley { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: rgb(255 255 255 / .72); }
+  .hero__ley i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .hero__final { margin-left: auto; }
+  .hero__final b { color: #fff; }
+  .hero__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .hero__stats div { padding: 10px 10px 9px; border-radius: 16px; background: rgb(255 255 255 / .08); min-width: 0; }
+  .hero__stats small { display: block; font-size: 11.5px; font-weight: 600; color: rgb(255 255 255 / .65); margin-bottom: 3px; }
+  .hero__stats b { display: block; font-size: clamp(15px, 4.2vw, 18px); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .hero__stats em { display: block; font-style: normal; font-size: 11px; color: rgb(255 255 255 / .6); margin-top: 2px; }
+  .hero__nota { font-size: 12.5px; color: rgb(255 255 255 / .7); }
+}
+
+/* ---------- Botón de estado de cuenta ---------- */
+.btn-estado { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px; margin-top: 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--papel); font-size: 15px; font-weight: 700; text-align: left; }
+.btn-estado i:first-child { font-size: 20px; }
+.btn-estado i:last-child { margin-left: auto; color: var(--text-3); }
+.btn-estado:active { transform: scale(.985); }
+
+/* ---------- Estado de cuenta ---------- */
+.estado { position: fixed; inset: 0; z-index: 80; overflow-y: auto; background: var(--surface-3); padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 24px); }
+body.con-estado { overflow: hidden; }
+.estado__acciones { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; max-width: 760px; margin: 0 auto 12px; }
+.estado__acciones .btn { min-height: 46px; font-size: 15px; padding: 0 16px; background: var(--papel); }
+.estado__acciones .btn--pri { flex: 1; background: var(--tinta); }
+.estado__hoja { max-width: 760px; margin: 0 auto; background: var(--papel); border-radius: 18px; padding: 22px 18px 18px; color: var(--tinta); }
+.estado__cab { display: flex; gap: 14px; align-items: center; padding-bottom: 16px; border-bottom: 3px solid var(--tinta); }
+.estado__cab h1 { font-size: 24px; font-weight: 800; font-stretch: 118%; letter-spacing: -.03em; }
+.estado__cab p { margin: 2px 0 0; font-size: 14px; color: var(--text-2); text-transform: capitalize; }
+.estado__res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 16px 0 8px; }
+.estado__res div { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.estado__res div.fuerte { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.estado__res small { display: block; font-size: 12px; font-weight: 600; opacity: .7; }
+.estado__res b { display: block; margin-top: 2px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.estado__nota { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
+.estado h2 { margin: 22px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); }
+.estado table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.estado th { text-align: left; font-size: 11.5px; font-weight: 700; color: var(--text-3); padding: 0 6px 6px 0; border-bottom: 1px solid var(--border-strong); }
+.estado td { padding: 8px 6px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.estado td small { color: var(--text-3); }
+.estado .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; }
+.estado tr.si td { color: var(--text-2); }
+.estado__pie { margin: 22px 0 0; font-size: 12px; color: var(--text-3); text-align: center; }
+@media (min-width: 640px) { .estado__res { grid-template-columns: repeat(4, minmax(0, 1fr)); } .estado__hoja { padding: 32px; } }
+@media print {
+  @page { margin: 14mm; }
+  body > *:not(#estado) { display: none !important; }
+  .estado { position: static; overflow: visible; padding: 0; background: #fff; }
+  .estado__acciones { display: none; }
+  .estado__hoja { max-width: none; padding: 0; border-radius: 0; }
+  .estado__res div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .estado tr { break-inside: avoid; }
+}
+
+/* ---------- Teléfono: todo un poco más chico ---------- */
+@media (max-width: 639px) {
+  .app { padding-left: 14px; padding-right: 14px; }
+  .top { padding: 4px 0 8px; }
+  .marca { font-size: 15px; gap: 10px; }
+  .rayas { height: 20px; }
+  .rayas i { width: 3px; }
+  .nube { font-size: 12px; }
+  .mesnav { margin-top: 10px; gap: 6px; }
+  .mesnav h1 { font-size: 24px; letter-spacing: -.035em; }
+  .ico { width: 38px; height: 38px; font-size: 17px; }
+  .mesnav .chip { height: 38px; padding: 0 13px; font-size: 14px; }
+  .hero { padding: 16px 16px 14px; border-radius: 22px; gap: 9px; }
+  .hero__monto { font-size: 34px; }
+  .cal { gap: 3px; }
+  .cal__dow { font-size: 11.5px; padding-bottom: 4px; }
+  .dia { min-height: 46px; aspect-ratio: 1 / 1.08; border-radius: 9px; padding: 5px 4px 4px; }
+  .dia__n { font-size: 13px; }
+  .punto { width: 3px; height: 10px; }
+  .puntos { gap: 2px; margin-top: 4px; }
+  .dia__cobro, .dia__monto { font-size: 10px; letter-spacing: -.02em; }
+  .leyenda { font-size: 12px; gap: 6px 12px; margin-top: 10px; }
+  .h2 { font-size: 19px; margin: 22px 0 10px; }
+  .ayuda { font-size: 14px; }
+  .lista { gap: 6px; }
+  .fila { gap: 12px; padding: 11px 13px; }
+  .fila__txt b { font-size: 15.5px; }
+  .fila__txt small { font-size: 12.5px; }
+  .fila__monto { font-size: 16px; }
+  .grupo { margin: 18px 0 8px; font-size: 11px; }
+  .tarjeta { padding: 15px; }
+  .tarjeta h3 { font-size: 17px; }
+  .btn { min-height: 48px; font-size: 16px; }
+  input, select { min-height: 48px; font-size: 16px; }
+  label { font-size: 14px; }
+  .deudas { padding: 13px; }
+  .deudas__cab h3 { font-size: 17px; }
+  .deuda { padding: 12px 13px; }
+  .deuda__txt b { font-size: 15px; }
+  .deuda__txt small { font-size: 12.5px; }
+  .deuda__pct { font-size: 16px; }
+  .barra { height: 8px; }
+  dialog.hoja h2 { font-size: 21px; }
+  .fab { width: 52px; height: 52px; }
 }
