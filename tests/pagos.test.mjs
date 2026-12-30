@@ -60,7 +60,7 @@ test("pagos mensual, bimestral, quincenal por nómina, con fin", () => {
   assert.equal(c.pagosQueFaltan(st.pagos[2], cfg, "2027-01-06"), 2);
   const r = c.resumenMes(st, 2027, 1);
   assert.equal(r.total, 46 + 275);
-  assert.equal(r.sinMonto, 1);
+  assert.equal(r.sinMonto, 0); // lo de nómina ya viene descontado
 });
 
 test("importar cobros desde CSV", async () => {
@@ -95,4 +95,16 @@ test("leer lista de pagos para agregar", () => {
   assert.equal(xs.length, 1);
   assert.equal(xs[0].tipo, "otro");
   assert.equal(xs[0].otro, undefined);
+});
+
+test("avance de una deuda y resumen sin doble descuento de nómina", () => {
+  const p = { id: "d", nombre: "Préstamo", tipo: "deuda", frecuencia: "quincenal", porNomina: true, monto: 100, total: 1000, inicio: "2027-01-01", fin: "2027-03-31" };
+  const state = { pagos: [p], estados: {}, cobros: { config: cfg, registros: {} } };
+  const a = c.avanceDeuda(state, p, "2027-01-10");
+  assert.equal(a.pagosQueFaltan, 5);
+  assert.equal(a.falta, 500);
+  assert.equal(a.pagado, 500);
+  const r = c.resumenMes(state, 2027, 0);
+  assert.equal(r.nomina, 200);
+  assert.equal(r.total, 0);
 });

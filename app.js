@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261230b";
-import { logoHTML } from "./logos.js?v=20261230b";
+import * as C from "./calc.js?v=20261230c";
+import { logoHTML } from "./logos.js?v=20261230c";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261230b");
+    nube = await import("./nube.js?v=20261230c");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261230b"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261230c"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261230b"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261230c"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -279,7 +279,7 @@ function renderCal() {
   const queda = r.cobrado - r.pagado;
   const cobroNota = r.cobrosSinRegistrar ? `${r.cobrosSinRegistrar} cobro${r.cobrosSinRegistrar > 1 ? "s" : ""} por anotar` : r.cobrosPorVenir ? `${r.cobrosPorVenir} cobro${r.cobrosPorVenir > 1 ? "s" : ""} por venir` : "lo que cobraste este mes";
   $("#resumen").innerHTML = `
-    <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b><em>${cobroNota}</em></div>
+    <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b><em>${cobroNota}${r.nomina ? ` · ya sin ${C.dinero(r.nomina)} que te descuentan de nómina` : ""}</em></div>
     <div class="dato"><small>Ya pagaste</small><b>${C.dinero(r.pagado)}</b><em>lo que marcaste con "Ya lo pagué"</em></div>
     <div class="dato azul"><small>Te queda</small><b>${C.dinero(queda)}</b><em>te cayó menos lo que ya pagaste</em></div>
     <div class="dato rojo"><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>${r.sinMonto ? `+ ${r.sinMonto} sin monto · ` : ""}al final te quedaría ${C.dinero(queda - r.pendiente)}</em></div>`;
@@ -379,12 +379,38 @@ function filaCobro(c, abrirCobro = false) {
   </button></li>`;
 }
 
+function tarjetaDeudas(hoy) {
+  const deudas = state.pagos.filter((p) => p.tipo === "deuda" && (p.fin || p.total));
+  if (!deudas.length) return "";
+  let tf = 0, tt = 0, tp = 0, conTotal = 0;
+  const filas = deudas.map((p) => {
+    const a = C.avanceDeuda(state, p, hoy);
+    tf += a.falta;
+    if (a.total != null) { tt += a.total; tp += a.pagado; conTotal++; }
+    const pct = a.avance != null ? Math.round(a.avance * 100) : null;
+    const linea = a.pagosQueFaltan
+      ? `Te faltan <b>${C.dinero(a.falta)}</b> · ${a.pagosQueFaltan} pago${a.pagosQueFaltan === 1 ? "" : "s"}${a.ultimo && !a.sinFin ? ` · terminas el ${fCortaA(a.ultimo)}` : ""}`
+      : `<b>Ya terminaste</b>`;
+    return `<li><button class="deuda" data-id="${p.id}" style="--c:${colorTipo(p.tipo)}">
+      <span class="deuda__cab">${logoHTML(p)}<span class="deuda__txt"><b>${esc(p.nombre)}</b><small>${linea}</small></span>${pct != null ? `<span class="deuda__pct">${pct}%</span>` : ""}</span>
+      ${pct != null ? `<span class="barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Llevas ${pct}% de ${esc(p.nombre)}"><i style="width:${pct}%"></i></span><small class="deuda__pie">Llevas ${C.dinero(a.pagado)} de ${C.dinero(a.total)}${p.porNomina ? " · por nómina" : ""}</small>` : `<small class="deuda__pie">Pon el total de la deuda (en Más opciones) para ver la barra${p.porNomina ? " · por nómina" : ""}</small>`}
+    </button></li>`;
+  }).join("");
+  const pctT = conTotal === deudas.length && tt ? Math.round((tp / tt) * 100) : null;
+  return `<div class="deudas">
+    <div class="deudas__cab"><h3>Tus deudas</h3><span>Te faltan <b>${C.dinero(tf)}</b>${pctT != null ? ` · llevas ${pctT}%` : ""}</span></div>
+    ${pctT != null ? `<span class="barra barra--grande"><i style="width:${pctT}%"></i></span>` : ""}
+    <ul class="lista">${filas}</ul>
+  </div>`;
+}
+
 function renderPagos() {
   const hoy = C.hoyISO();
   const cfg = state.cobros.config;
   const lejos = C.sumarDias(hoy, 400);
   let h = "";
   if (!state.pagos.length) h = `<p class="vacio">Todavía no tienes pagos. Empieza con uno de abajo o toca el botón de agregar.</p>`;
+  h += tarjetaDeudas(hoy);
   for (const [tipo, info] of Object.entries(C.TIPOS)) {
     const lista = state.pagos.filter((p) => (p.tipo || "otro") === tipo).sort((a, b) => a.nombre.localeCompare(b.nombre));
     if (!lista.length) continue;
@@ -496,16 +522,17 @@ $("#i-cobros").addEventListener("change", async (ev) => {
     if (texto.trim().startsWith("{")) {
       // Lista de pagos para agregar: no borra ni cambia los que ya tienes
       const nuevos = C.leerPagosJSON(texto);
-      const ya = new Set(state.pagos.map((p) => p.id));
       const nombres = new Set(state.pagos.map((p) => p.nombre.trim().toLowerCase()));
-      let n = 0, rep = 0;
+      let n = 0, act = 0, rep = 0;
       for (const p of nuevos) {
-        if ((p.id && ya.has(p.id)) || nombres.has(p.nombre.trim().toLowerCase())) { rep++; continue; }
+        const i = p.id ? state.pagos.findIndex((x) => x.id === p.id) : -1;
+        if (i >= 0) { state.pagos[i] = { ...p }; act++; continue; }
+        if (nombres.has(p.nombre.trim().toLowerCase())) { rep++; continue; }
         state.pagos.push({ ...p, id: p.id || nuevoId() });
         n++;
       }
-      if (!n) { aviso(rep ? "Esos pagos ya los tenías." : "No encontré pagos en ese archivo."); return; }
-      guardar(`Agregué ${n} pago${n === 1 ? "" : "s"}${rep ? ` (${rep} ya los tenías)` : ""}`);
+      if (!n && !act) { aviso(rep ? "Esos pagos ya los tenías." : "No encontré pagos en ese archivo."); return; }
+      guardar([n ? `Agregué ${n} pago${n === 1 ? "" : "s"}` : "", act ? `actualicé ${act}` : "", rep ? `${rep} ya los tenías` : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()));
       return;
     }
     const { registros, malos } = C.leerCobrosCSV(texto, state.cobros.config);
@@ -619,6 +646,7 @@ function abrirPago(p, base = {}) {
   fp.fin.value = v.fin || "";
   fp.nota.value = v.nota || "";
   fp.sitio.value = v.sitio || "";
+  fp.total.value = v.total ?? "";
   const ds = C.diasDeSemana(v);
   $$('input[name="ds"]', fp).forEach((c) => (c.checked = ds.includes(+c.value)));
   $("#e-pago").textContent = "";
@@ -626,7 +654,7 @@ function abrirPago(p, base = {}) {
   borrar.hidden = !p;
   borrar.textContent = "Borrar pago";
   borrar.dataset.seguro = "";
-  fp.querySelector("details").open = !!(v.inicio || v.fin || v.nota || v.sitio);
+  fp.querySelector("details").open = !!(v.inicio || v.fin || v.nota || v.sitio || v.total);
   visibles();
   $("#d-pago").showModal();
   if (!p) setTimeout(() => (v.nombre ? fp.monto : fp.nombre).focus(), 50);
@@ -642,6 +670,7 @@ fp.addEventListener("submit", (ev) => {
     frecuencia: fr,
     nota: fp.nota.value.trim() || null,
     sitio: fp.sitio.value.trim() || null,
+    total: num(fp.total.value),
     fin: fp.fin.value || null,
     inicio: fp.inicio.value || null,
   };

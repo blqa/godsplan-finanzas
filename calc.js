@@ -198,7 +198,7 @@ export function fechasDePago(p, desde, hasta, cfgCobros) {
   return [...new Set(out)].filter(dentro).sort();
 }
 
-const CAMPOS_PAGO = ["id", "nombre", "tipo", "monto", "frecuencia", "dia", "dia2", "desde", "fecha", "inicio", "fin", "porNomina", "alCobro", "diasSemana", "nota", "sitio"];
+const CAMPOS_PAGO = ["id", "nombre", "tipo", "monto", "frecuencia", "dia", "dia2", "desde", "fecha", "inicio", "fin", "porNomina", "alCobro", "diasSemana", "nota", "sitio", "total"];
 
 /** Lee un archivo de pagos para agregar ({ tipo: "gp-pagos", pagos: [...] }). Solo deja los campos que la app usa. */
 export function leerPagosJSON(texto) {
@@ -260,7 +260,10 @@ export function pagosQueFaltan(p, cfgCobros, hoy = hoyISO()) {
 export function resumenMes(state, y, m) {
   const desde = `${y}-${pad(m + 1)}-01`;
   const hasta = `${y}-${pad(m + 1)}-${pad(diasDelMes(y, m))}`;
-  const pagos = pagosEntre(state, desde, hasta);
+  const todos = pagosEntre(state, desde, hasta);
+  // Lo que te descuentan de la nómina ya viene restado de lo que te cayó: no se cuenta otra vez
+  const nomina = todos.filter((x) => x.pago.porNomina).reduce((s, x) => s + (x.monto || 0), 0);
+  const pagos = todos.filter((x) => !x.pago.porNomina);
   const cobros = cobrosEntre(desde, hasta, state.cobros?.config, state.cobros?.registros);
   const total = pagos.reduce((s, x) => s + (x.monto || 0), 0);
   const pagado = pagos.filter((x) => x.pagado).reduce((s, x) => s + (x.monto || 0), 0);
@@ -269,7 +272,25 @@ export function resumenMes(state, y, m) {
   const hoy = hoyISO();
   const cobrosSinRegistrar = cobros.filter((c) => !c.registro && c.fecha <= hoy && !(state.cobros?.omitidos || {})[c.clave]).length;
   const cobrosPorVenir = cobros.filter((c) => !c.registro && c.fecha > hoy).length;
-  return { total, pagado, pendiente: total - pagado, sinMonto, cobrado, cobrosSinRegistrar, cobrosPorVenir, pagos, cobros };
+  return { total, pagado, pendiente: total - pagado, sinMonto, cobrado, cobrosSinRegistrar, cobrosPorVenir, pagos: todos, cobros, nomina };
+}
+
+/** Cuánto llevas y cuánto te falta de una deuda (o de un pago con fecha final). */
+export function avanceDeuda(state, p, hoy = hoyISO()) {
+  const hasta = p.fin || sumarDias(hoy, 365 * 4);
+  const futuros = pagosEntre({ ...state, pagos: [p] }, hoy, hasta).filter((x) => !x.pagado);
+  const falta = futuros.reduce((s, x) => s + (x.monto || 0), 0);
+  const total = p.total != null && p.total !== "" ? +p.total : null;
+  const pagado = total != null ? Math.max(0, total - falta) : null;
+  return {
+    falta,
+    pagosQueFaltan: futuros.length,
+    ultimo: futuros.length ? futuros[futuros.length - 1].fecha : null,
+    total,
+    pagado,
+    avance: total ? Math.min(1, pagado / total) : null,
+    sinFin: !p.fin,
+  };
 }
 
 export const dinero = (n) =>
