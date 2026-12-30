@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261230c";
-import { logoHTML } from "./logos.js?v=20261230c";
+import * as C from "./calc.js?v=20261230d";
+import { logoHTML } from "./logos.js?v=20261230d";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261230c");
+    nube = await import("./nube.js?v=20261230d");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -182,7 +182,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261230c"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261230d"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -206,7 +206,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261230c"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261230d"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -282,7 +282,8 @@ function renderCal() {
     <div class="dato verde"><small>Te cayó</small><b>${C.dinero(r.cobrado)}</b><em>${cobroNota}${r.nomina ? ` · ya sin ${C.dinero(r.nomina)} que te descuentan de nómina` : ""}</em></div>
     <div class="dato"><small>Ya pagaste</small><b>${C.dinero(r.pagado)}</b><em>lo que marcaste con "Ya lo pagué"</em></div>
     <div class="dato azul"><small>Te queda</small><b>${C.dinero(queda)}</b><em>te cayó menos lo que ya pagaste</em></div>
-    <div class="dato rojo"><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>${r.sinMonto ? `+ ${r.sinMonto} sin monto · ` : ""}al final te quedaría ${C.dinero(queda - r.pendiente)}</em></div>`;
+    <div class="dato rojo"><small>Falta pagar</small><b>${C.dinero(r.pendiente)}</b><em>${r.sinMonto ? `+ ${r.sinMonto} sin monto · ` : ""}al final te quedaría ${C.dinero(queda - r.pendiente)}</em></div>
+    <p class="resumen__nota">Al final te quedaría <b>${C.dinero(queda - r.pendiente)}</b>${r.sinMonto ? ` · ${r.sinMonto} sin monto` : ""}${r.nomina ? ` · ya sin ${C.dinero(r.nomina)} de nómina` : ""}</p>`;
 
   // Rejilla: empieza en lunes
   const primero = new Date(y, m, 1);

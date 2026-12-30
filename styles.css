@@ -371,3 +371,15 @@ img { max-width: 100%; }
 .barra i { display: block; height: 100%; border-radius: inherit; background: var(--c, var(--ok)); }
 .barra--grande { height: 12px; }
 .barra--grande i { background: var(--ok); }
+
+/* ---------- Resumen compacto en el teléfono ---------- */
+.resumen__nota { display: none; }
+@media (max-width: 1023px) {
+  .resumen { gap: 6px; margin: 2px 0 12px; }
+  .dato { padding: 9px 12px 10px; }
+  .dato small { font-size: 12px; margin-bottom: 3px; }
+  .dato b { font-size: clamp(17px, 4.8vw, 21px); }
+  .dato em { display: none; }
+  .resumen__nota { display: block; grid-column: 1 / -1; margin: 2px 2px 0; font-size: 13px; color: var(--tinta-2); line-height: 1.3; }
+  .resumen__nota b { color: var(--tinta); font-weight: 700; }
+}
