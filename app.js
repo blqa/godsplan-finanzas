@@ -3,8 +3,8 @@
 //  Pantalla y eventos. Los cálculos de fechas están en calc.js
 //  y la cuenta / nube en nube.js.
 // =============================================================
-import * as C from "./calc.js?v=20261230f";
-import { logoHTML } from "./logos.js?v=20261230f";
+import * as C from "./calc.js?v=20261230g";
+import { logoHTML } from "./logos.js?v=20261230g";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -93,7 +93,7 @@ function aviso(t) {
 async function iniciar() {
   if (localStorage.getItem("gp-pagos:modo") === "local") return entrarLocal();
   try {
-    nube = await import("./nube.js?v=20261230f");
+    nube = await import("./nube.js?v=20261230g");
   } catch (e) {
     mostrarEntrar("No pude conectar con tu cuenta (¿sin internet?). Puedes usarla sin cuenta mientras tanto.");
     return;
@@ -183,7 +183,7 @@ $("#f-entrar").addEventListener("submit", async (ev) => {
   const p = f.pass.value;
   $("#e-entrar").textContent = "";
   if (!nube) {
-    try { nube = await import("./nube.js?v=20261230f"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
+    try { nube = await import("./nube.js?v=20261230g"); } catch { $("#e-entrar").textContent = "No hay conexión con tu cuenta. Revisa tu internet."; return; }
     nube.alCambiarSesion((user) => user && entrarNube(user));
   }
   if (!/^[a-z0-9._-]{2,30}$/i.test(nube.limpiarUsuario(u))) { $("#e-entrar").textContent = "Usa solo letras, números, punto o guion."; return; }
@@ -207,7 +207,7 @@ $("#b-salir").addEventListener("click", async () => {
   modo = null;
   uid = null;
   yaPregunte = false;
-  if (!nube) { try { nube = await import("./nube.js?v=20261230f"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
+  if (!nube) { try { nube = await import("./nube.js?v=20261230g"); nube.alCambiarSesion((u) => u && entrarNube(u)); } catch {} }
   mostrarEntrar();
 });
 
@@ -410,7 +410,7 @@ function estadoDeCuenta(y, m) {
   const fila = (a, b, c, d = "") => `<tr${d ? ` class="${d}"` : ""}><td>${a}</td><td>${b}</td><td class="num">${c}</td></tr>`;
   const fc = (f) => fCortaA(f);
   const tCob = cobros.map((c) => fila(fc(c.fecha), c.registro ? "Cobro" : c.fecha <= hoy ? "Cobro (sin anotar)" : "Cobro esperado", c.registro ? C.dinero(C.totalRegistro(c.registro)) : "—")).join("");
-  const est = (x) => (x.pago.porNomina ? "Por nómina" : x.pagado ? "Pagado" : x.fecha < hoy ? "Vencido" : "Pendiente");
+  const est = (x) => (x.pago.porNomina ? "Por nómina" : x.pagado ? "Pagado" : x.fecha < hoy ? "Sin marcar" : "Pendiente");
   const tPag = pagos.map((x) => `<tr class="${x.pagado ? "si" : ""}"><td>${fc(x.fecha)}</td><td>${esc(x.pago.nombre)}${x.dias ? ` <small>(${x.dias} días)</small>` : ""}</td><td>${est(x)}</td><td class="num">${x.monto == null ? "sin monto" : C.dinero(x.monto)}</td></tr>`).join("");
   const deudas = state.pagos.filter((p) => p.tipo === "deuda" && (p.fin || p.total)).map((p) => {
     const a = C.avanceDeuda(state, p, hoy);
